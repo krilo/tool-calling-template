@@ -9,6 +9,7 @@ import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
 import { Thread, useThread } from "@intentface/ui/thread";
+import { ToolActivity } from "./tool-activity";
 import type { CopilotMessage } from "@/lib/agents/planner";
 import type { MockMode } from "@/lib/config";
 
@@ -107,7 +108,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       className={
                         message.role === "user"
                           ? "max-w-[75%] self-end rounded-3xl bg-stone-200 px-4 py-2.5"
-                          : "max-w-full self-start"
+                          : "w-full self-start"
                       }
                     >
                       {message.parts.map((part, index) => {
@@ -124,14 +125,11 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                           case "tool-scoutEvents":
                           case "tool-writeProposal":
                             return (
-                              <details key={index}>
-                                <summary className="cursor-pointer">
-                                  {part.type === "tool-scoutEvents" ? "Event search" : "Proposal"} details
-                                </summary>
-                                <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                                  {JSON.stringify(part, null, 2)}
-                                </pre>
-                              </details>
+                              <ToolActivity
+                                key={part.toolCallId}
+                                part={part}
+                                active={busy && message === messages.at(-1)}
+                              />
                             );
                           default:
                             return null;
