@@ -2,7 +2,7 @@
 
 A working but deliberately raw AI assistant that finds tech and AI events and turns them into a proposal. It is the starting point for the Intentface Design Engineer assignment.
 
-Everything behind the screen works: three AI agents, real event data from [events.intentface.com](https://events.intentface.com), a house format for the proposal. Nothing on the screen is designed: tool calls are printed as JSON, agent progress is a log, and the proposal is a plain textarea. That part is yours.
+The assistant uses three AI agents, real event data from [events.intentface.com](https://events.intentface.com), and a house format for proposals.
 
 ## Quick start
 
@@ -153,11 +153,18 @@ The script lives in [lib/mock/planner-model.ts](lib/mock/planner-model.ts) and t
 
 One limit to know about: `price` is only `free`, `paid` or `unknown`. The costs in a proposal are estimates the Writer works out from the rules in the skill file.
 
+## Editing a proposal
+
+Choose **Open proposal** after the first draft is complete. Switch between **Visual** and **Markdown** to work on the same document. Changes live in the current chat session.
+
+During a revision, the editor compares each incoming draft with the previous version and merges independent changes. The AI caret tracks the streamed Markdown prefix. If edits overlap, the editor keeps your wording and offers **Review AI draft** for comparison. Stopping a revision rolls back the partial AI changes.
+
+Run `node --test lib/proposal-merge.test.mjs` to test merging and caret offsets.
+
 ## What is raw on purpose
 
 - Tool calls are dumped as JSON, including while they stream.
 - Agent progress is the `log` array inside that JSON, plus the server console.
-- The proposal is a textarea showing Markdown source. When the Writer writes, it overwrites whatever is there, including edits made in the meantime.
 - The chat does not scroll to new messages, and the Planner's Markdown is shown as plain text.
 - An empty or failed search is just another line of JSON. Errors show the raw error message.
 - Which agent did what, and which skill it followed, is only visible in the data.

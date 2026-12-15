@@ -4,11 +4,13 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { ArrowDown, ArrowUp, FileText, PanelRightOpen, Square, X } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
 import { Thread, useThread } from "@intentface/ui/thread";
+import { ProposalEditor } from "./proposal-editor";
+import { useProposal } from "./use-proposal";
 import { EventResults } from "./event-results";
 import { ToolActivity } from "./tool-activity";
 import type { CopilotMessage } from "@/lib/agents/planner";
@@ -45,9 +47,6 @@ function groupTurns(messages: CopilotMessage[]) {
 }
 
 export function Chat({ mockMode }: { mockMode: MockMode }) {
-  // The proposal document. Henna can type in it, and so can the Writer.
-  const [document, setDocument] = useState("");
-
   // useChat keeps the conversation and streams the answers in.
   // CopilotMessage makes every part of a message fully typed.
   const { messages, sendMessage, status, stop, error } =
@@ -55,35 +54,16 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       transport: new DefaultChatTransport({ api: "/api/chat" }),
     });
 
-  // Keep the last complete document available during a revision or a failed run.
-  const proposals = messages
-    .flatMap((message) => message.parts)
-    .filter((part) => part.type === "tool-writeProposal");
-  const proposal = proposals.findLast(
-    (part) => part.output?.status === "done" && part.output.markdown.trim(),
-  );
+  const busy = status === "submitted" || status === "streaming";
+  const draft = useProposal(messages, busy);
+  const { proposal, document } = draft;
   const [proposalOpen, setProposalOpen] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
-  const editor = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    if (!proposalOpen) return;
-    const frame = requestAnimationFrame(() => editor.current?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(frame);
-  }, [proposalOpen]);
-
-  const [appliedId, setAppliedId] = useState<string>();
-  if (proposal?.output && proposal.toolCallId !== appliedId) {
-    setAppliedId(proposal.toolCallId);
-    setDocument(proposal.output.markdown);
-  }
 
   function closeProposal() {
     setProposalOpen(false);
     requestAnimationFrame(() => openButton.current?.focus());
   }
-
-  const busy = status === "submitted" || status === "streaming";
 
   const [selected, setSelected] = useState<ScoutPick[]>([]);
 
@@ -103,12 +83,14 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       ...selected.map((event) => `• ${event.title} (${event.start.slice(0, 10)})`),
     ].join("\n");
     const selectedSlugs = selected.map((event) => event.slug);
+    draft.begin();
     void sendMessage({ text }, { body: { document, selectedSlugs } });
     setSelected([]);
   }
 
   function handleSubmit(data: ComposerSubmitData) {
     if (busy || data.kind !== "message" || !data.text.trim()) return;
+    draft.begin();
     void sendMessage({ text: data.text }, { body: { document } });
   }
 
@@ -283,13 +265,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           >
             <X size={18} aria-hidden />
           </button>
-          <textarea
-            ref={editor}
-            aria-label="Proposal text"
-            className="min-h-0 flex-1 resize-none bg-transparent p-5 pr-14 leading-7 focus:outline-none"
-            value={document}
-            onChange={(event) => setDocument(event.target.value)}
-          />
+          <ProposalEditor draft={draft} open={proposalOpen} />
         </Shell.Sidebar>
       )}
     </Shell.Root>
