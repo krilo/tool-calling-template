@@ -3,6 +3,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import { ArrowUp, Square } from "lucide-react";
 import { useState } from "react";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
@@ -45,14 +46,17 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
   return (
     <Shell.Root
       defaultOpen
-      className="group/shell relative flex h-lvh w-lvw overflow-hidden"
+      className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100"
     >
       <Shell.Viewport className="w-full h-full">
-        <Thread.Root autoScroll="bottom" className="flex h-full w-full flex-col">
-          <div role="status">
+        <Thread.Root
+          autoScroll="bottom"
+          className="mx-auto flex h-full w-full max-w-md flex-col"
+        >
+          {/*<div role="status">
             Chat · {status}
             {mockMode && ` · MOCK=${mockMode}`}
-          </div>
+          </div>*/}
           <Thread.Viewport className="min-h-0 flex-1 overflow-y-auto">
             <Thread.Content
               role="log"
@@ -66,7 +70,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                 <Message.Root
                   key={message.id}
                   role={message.role}
-                  className="max-w-full self-start data-[role=user]:self-end"
+                  className="max-w-full self-start data-[role=user]:max-w-[75%] data-[role=user]:self-end"
                 >
                   <div>{message.role}</div>
                   {message.parts.map((part, index) => {
@@ -97,18 +101,23 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             </Thread.Content>
           </Thread.Viewport>
 
-          <Thread.Composer className="w-full shrink-0">
+          <Thread.Composer className="w-full shrink-0 px-3 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-0">
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
-              <Composer.Container className="flex items-end gap-2">
+              <Composer.Container className="flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5">
                 <Composer.Textarea
                   aria-label="Message"
-                  className="max-h-32 min-w-0 flex-1 overflow-y-auto [&_[data-composer-editor]]:w-full"
+                  className="max-h-40 min-w-0 flex-1 overflow-y-auto py-2 leading-6 [&_[data-composer-editor]]:w-full [&_[data-composer-editor]]:outline-none"
                 >
-                  <Composer.Placeholder placeholder="Say something..." />
+                  <Composer.Placeholder placeholder="Say something..." className="text-stone-500" />
                 </Composer.Textarea>
                 <Composer.Actions>
-                  <Composer.Submit isGenerating={busy} onStop={stop}>
-                    {busy ? "Stop" : "Send"}
+                  <Composer.Submit
+                    isGenerating={busy}
+                    onStop={stop}
+                    aria-label={busy ? "Stop response" : "Send message"}
+                    className="grid size-10 place-items-center rounded-full bg-stone-900 text-white disabled:bg-stone-200 disabled:text-stone-500"
+                  >
+                    {busy ? <Square size={14} fill="currentColor" /> : <ArrowUp size={20} />}
                   </Composer.Submit>
                 </Composer.Actions>
               </Composer.Container>
