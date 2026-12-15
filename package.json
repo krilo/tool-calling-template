@@ -19,6 +19,7 @@
     "@ai-sdk/provider": "^4.0.40",
     "@ai-sdk/react": "^4.0.200",
     "@hookform/resolvers": "^4.1.0",
+    "@intentface/ui": "^0.11.0",
     "@radix-ui/react-avatar": "^1.1.3",
     "@radix-ui/react-label": "^2.1.2",
     "@radix-ui/react-scroll-area": "^1.2.3",
