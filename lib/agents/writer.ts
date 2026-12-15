@@ -1,63 +1,96 @@
-// @/lib/agents/writer.ts
-import { streamText } from "ai";
+import { setTimeout as pause } from "node:timers/promises";
+import { generateText, Output, streamText } from "ai";
+import { z } from "zod";
 import { getMockMode, today } from "../config";
 import { describeEvent, type EventItem } from "../events";
 import { writerModel } from "../models";
 import { loadSkill } from "../skills";
-import { runMockWriter } from "../mock/writer";
-
-// THE WRITER
-// The Writer turns the chosen events into the proposal document. It follows
-// the house format in /skills/event-proposal/SKILL.md, which it loads as a
-// skill. Change that file and the proposals change with it.
+import { mockEdits, runMockWriter } from "../mock/writer";
+import { revisionFrames, type WriterFrame } from "../proposal-edits";
 
 export const WRITER_SKILL = "event-proposal";
 
 export type WriterInput = {
-  events: EventItem[]; // the events to propose, with their facts
-  notes: string; // what Henna wants: budget, who goes, changes to make...
-  document: string; // the proposal as it is now (may be empty, may be edited by Henna)
+  events: EventItem[];
+  notes: string;
+  document: string;
   abortSignal?: AbortSignal;
   explicitSelection?: boolean;
 };
 
-// Yields the proposal as it grows: each value is the full text so far.
-export async function* runWriter(input: WriterInput): AsyncGenerator<string> {
-  const mock = getMockMode();
-  if (mock) {
-    yield* runMockWriter(input);
-    return;
-  }
-
+async function writerPrompt(input: WriterInput) {
   const skill = await loadSkill(WRITER_SKILL);
-
-  const result = streamText({
+  return {
     model: writerModel(),
-    instructions: `You are the Writer. You write event proposals for a company's People & Culture lead to send to her CEO.
-Today is ${today()}.
+    abortSignal: input.abortSignal,
+    instructions: `You write event proposals for a company's People & Culture lead to send to her CEO.
+Today is ${today()}. Follow this house format for new content:
 
-Follow this house format exactly:
-
-${skill.instructions}
-
-Answer with the complete proposal in Markdown and nothing else: no greeting, no comments, no code fence.`,
-    prompt: `Events to propose (facts from the event database):
+${skill.instructions}`,
+    prompt: `Events (facts from the event database):
 ${input.events.map((event) => `- ${describeEvent(event)} | url: ${event.url}\n  ${event.summary ?? ""}`).join("\n")}
 
 What the People & Culture lead asked for:
-${input.notes}
+${input.notes}`,
+  };
+}
 
-${
-  input.document.trim()
-    ? `The proposal as it is now. She may have edited it by hand, so keep her wording wherever the request does not ask for a change:\n\n${input.document}`
-    : "There is no proposal yet. Write the first draft."
-}`,
-    abortSignal: input.abortSignal,
+async function planRevision(input: WriterInput) {
+  if (getMockMode()) return mockEdits(input);
+  const options = await writerPrompt(input);
+  const { output } = await generateText({
+    ...options,
+    output: Output.object({
+      schema: z.object({
+        edits: z.array(z.object({
+          line: z.number().int().positive(),
+          find: z.string().min(1),
+          replacement: z.string(),
+        })),
+      }),
+    }),
+    instructions: `${options.instructions}
+
+Revise only what was requested, including directly dependent facts such as totals.
+Leave all other wording, formatting, and manual edits untouched. Return only targeted edits.
+Each edit uses the original line number and the smallest exact, unique substring of that line
+as find (exclude the line number). Include context if needed for uniqueness. Edits must not overlap.
+Use an empty replacement to delete a match or a whole line. To insert, include the anchor in
+the replacement along with the new text. Use newlines for new rows or paragraphs.
+Never return the entire proposal. If nothing needs changing return an empty edits array.`,
+    prompt: `${options.prompt}
+
+Current proposal (line number followed by a tab):
+${input.document.split("\n").map((line, i) => `${i + 1}\t${line}`).join("\n")}`,
   });
+  return output.edits;
+}
 
+export async function* runWriter(input: WriterInput): AsyncGenerator<WriterFrame> {
+  if (input.document.trim()) {
+    const edits = await planRevision(input);
+    for (const frame of revisionFrames(input.document, edits)) {
+      yield frame;
+      // Give the editor time to show each target before applying the edit.
+      await pause(240, undefined, { signal: input.abortSignal });
+    }
+    return;
+  }
+
+  if (getMockMode()) {
+    for await (const markdown of runMockWriter(input)) yield { markdown };
+    return;
+  }
+  const options = await writerPrompt(input);
+  const result = streamText({
+    ...options,
+    instructions: `${options.instructions}
+
+Answer with the complete proposal in Markdown and nothing else: no greeting, no comments, no code fence.`,
+  });
   let markdown = "";
   for await (const chunk of result.textStream) {
     markdown += chunk;
-    yield markdown;
+    yield { markdown };
   }
 }

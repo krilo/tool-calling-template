@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { CopilotMessage } from "@/lib/agents/planner";
-import { beginProposal, mergeProposal, updateProposal, writerOffset } from "@/lib/proposal-merge";
+import { beginProposal, mergeProposal, updateProposal, mapOffset } from "@/lib/proposal-merge";
 
 export function useProposal(messages: CopilotMessage[], busy: boolean) {
   const calls = messages.flatMap((message) => message.parts)
@@ -28,21 +28,21 @@ export function useProposal(messages: CopilotMessage[], busy: boolean) {
   // observed live, even when the sidebar is closed.
   if (proposal?.output && proposal.toolCallId !== completed) {
     setCompleted(proposal.toolCallId);
-    setDraft(updateProposal(draft, proposal.output.markdown, true));
-  } else if (completed && busy && latest && messages.at(-1)?.parts.includes(latest) && output?.status === "writing") {
-    if (draft.stream !== output.markdown) {
-      setDraft(updateProposal(draft, output.markdown, false));
+    setDraft(updateProposal(draft, proposal.output.markdown));
+  } else if (completed && busy && latest && messages.at(-1)?.parts.includes(latest) && output?.status === "writing" && output.caret !== undefined) {
+    if (draft.preview !== output.markdown || draft.caret !== output.caret) {
+      setDraft(updateProposal(draft, output.markdown, output.caret));
     }
-  } else if (draft.stream !== undefined) {
+  } else if (draft.caret !== undefined) {
     // Cancelled or failed. Revert only the Writer's partial changes.
-    setDraft(updateProposal(draft, draft.base, true));
+    setDraft(updateProposal(draft, draft.base));
   }
 
   return {
     proposal,
     document: draft.text,
     alternative: draft.alternative,
-    caret: draft.stream === undefined ? null : writerOffset(draft.stream, draft.text),
+    caret: draft.caret === undefined ? null : mapOffset(draft.preview, draft.text, draft.caret),
     begin: () => setDraft({ ...beginProposal(draft.text), alternative: draft.alternative }),
     edit,
     dismiss: () => setDraft((current) => ({ ...current, alternative: undefined })),

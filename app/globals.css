@@ -221,7 +221,7 @@ body {
   border-left: 2px solid currentColor;
   margin-left: -2px;
 }
-.proposal-caret[data-label="AI"] { color: #7c3aed; }
+.proposal-caret[data-label="AI"] { color: #7c3aed; scroll-margin: 2rem; }
 .proposal-caret::before {
   content: attr(data-label);
   position: absolute;

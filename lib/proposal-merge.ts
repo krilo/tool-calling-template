@@ -69,47 +69,12 @@ export function mergeProposal(base: string, local: string, writer: string) {
   return { text: text + base.slice(pos), conflict };
 }
 
-// The Writer streams a prefix of a replacement document. Only commit through
-// matching context on a complete line. The unstreamed suffix isn't a deletion.
-export function previewProposal(base: string, stream: string) {
-  const prefix = stream.slice(0, stream.lastIndexOf("\n") + 1);
-  if (!prefix || base.startsWith(prefix)) return base;
-  let before = 0;
-  let after = 0;
-  let preview = base;
-  for (const part of changes(base, prefix)) {
-    if (!part.added) before += part.value.length;
-    if (!part.removed) after += part.value.length;
-    if (part.added || part.removed) continue;
-    // Repeated delimiters and trailing newlines alone are unreliable anchors.
-    const match = part.value.trimEnd();
-    if (match.trimStart().length < 6) continue;
-    const tail = part.value.length - match.length;
-    const baseEnd = base.indexOf("\n", before - tail);
-    const streamEnd = prefix.indexOf("\n", after - tail);
-    if (baseEnd < 0 || streamEnd < 0) continue;
-    preview = prefix.slice(0, streamEnd + 1) + base.slice(baseEnd + 1);
-  }
-  return preview;
-}
-
-// Map the streaming frontier with left affinity: text yet to be visited
-// belongs after the Writer's caret, including the rest of the current word.
-export function writerOffset(stream: string, text: string) {
-  if (text.startsWith(stream)) return stream.length;
-  const last = edits(stream, text).at(-1);
-  if (!last || last.to < stream.length) return text.length;
-  const start = text.length - last.text.length;
-  const pending = stream.slice(last.from);
-  return start + (last.text.startsWith(pending) ? pending.length : 0);
-}
-
 export type ProposalState = {
   text: string;
   // Snapshot at submit, before the Planner even starts the Writer.
   base: string;
   preview: string;
-  stream?: string;
+  caret?: number;
   conflict?: boolean;
   alternative?: string;
 };
@@ -118,12 +83,13 @@ export function beginProposal(text: string): ProposalState {
   return { text, base: text, preview: text };
 }
 
-export function updateProposal(state: ProposalState, stream: string, done: boolean): ProposalState {
-  const preview = done ? stream : previewProposal(state.base, stream);
+// Every frame includes the document after the last targeted edit, so missing
+// an intermediate render cannot drop an edit. A final frame clears the caret.
+export function updateProposal(state: ProposalState, preview: string, caret?: number): ProposalState {
   const merged = mergeProposal(state.preview, state.text, preview);
   const conflict = state.conflict || merged.conflict;
-  if (done) {
-    return { ...beginProposal(merged.text), alternative: conflict ? stream : state.alternative };
+  if (caret === undefined) {
+    return { ...beginProposal(merged.text), alternative: conflict ? preview : state.alternative };
   }
-  return { ...state, text: merged.text, preview, stream, conflict };
+  return { ...state, text: merged.text, preview, caret, conflict };
 }

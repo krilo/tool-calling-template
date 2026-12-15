@@ -113,7 +113,11 @@ export function position(doc: Doc, markdown: string, offset: number, toSource = 
     if (toSource && offset <= pos + node.text.length) {
       result = start + Math.max(0, offset - pos);
     } else if (!toSource && offset <= end) {
-      result = offset < start && index > 0 ? previous : pos + Math.max(0, offset - start);
+      // An edit at a line boundary (e.g. deleting a row) belongs to the
+      // following visible text, even when Markdown delimiters precede it.
+      const atLineStart = offset === 0 || markdown[offset - 1] === "\n";
+      result = offset < start && index > 0 && !atLineStart
+        ? previous : pos + Math.max(0, offset - start);
     }
     previous = pos + node.text.length;
     index = end;

@@ -157,7 +157,11 @@ One limit to know about: `price` is only `free`, `paid` or `unknown`. The costs 
 
 Choose **Open proposal** after the first draft is complete. Switch between **Visual** and **Markdown** to work on the same document. Changes live in the current chat session.
 
-During a revision, the editor compares each incoming draft with the previous version and merges independent changes. The AI caret tracks the streamed Markdown prefix. If edits overlap, the editor keeps your wording and offers **Review AI draft** for comparison. Stopping a revision rolls back the partial AI changes.
+The Writer drafts the first proposal in full. For revisions it requests exact replacements against numbered lines. Each target must match once on its original line, and the complete plan is checked for overlaps before editing starts. The AI caret moves to each changed passage. The editor merges independent changes as you type.
+
+Try `Change the next step to Confirm attendance by Friday.`, `Replace "estimated total" with "projected total"` (use a unique phrase), or `Reduce the budget` in mock mode.
+
+If edits overlap, the editor keeps your wording and offers **Review AI draft** for comparison. Stopping a revision rolls back the partial AI changes.
 
 Run `node --test lib/proposal-merge.test.mjs` to test merging and caret offsets.
 

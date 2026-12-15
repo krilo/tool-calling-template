@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Bold, Heading2, Italic, List, ListOrdered, Strikethrough } from "lucide-react";
+import { Bold, Download, Heading2, Italic, List, ListOrdered, Strikethrough } from "lucide-react";
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { createEditor, position, syncEditor } from "./proposal-editor-core";
@@ -78,8 +78,14 @@ export function ProposalEditor({ draft, open }: Props) {
     if (editor && !editor.isDestroyed && !editor.view.composing) {
       syncEditor(editor, source, rendered.current, text, caret);
       rendered.current = text;
+      // Follow edits initiated from chat without pulling a typing user away
+      // from their own selection. The table may also scroll horizontally.
+      if (open && caret !== null && !editor.isFocused) {
+        const marker = editor.view.dom.querySelector('[data-label="AI"]');
+        marker?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
     }
-  }, [editor, text, caret, source, composition]);
+  }, [editor, text, caret, source, composition, open]);
 
   useLayoutEffect(() => {
     if (!open || !editor || editor.isDestroyed) return;
@@ -94,6 +100,16 @@ export function ProposalEditor({ draft, open }: Props) {
     });
     return () => cancelAnimationFrame(frame);
   }, [open, editor]);
+
+  function downloadProposal() {
+    const file = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "Proposal.md";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   function switchMode(next: boolean) {
     if (source === next || !editor) return;
@@ -146,6 +162,16 @@ export function ProposalEditor({ draft, open }: Props) {
       <div ref={host} onCompositionEnd={() => setComposition((n) => n + 1)}
         id="proposal-panel" role="tabpanel" aria-label={source ? "Markdown" : "Visual"}
         className="min-h-0 flex-1 overflow-y-auto px-5 pb-12 pt-7" />
+      <div className="shrink-0 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={downloadProposal}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-stone-900 px-4 py-3 text-sm font-medium text-white hover:bg-stone-800"
+        >
+          <Download size={16} aria-hidden />
+          Download Proposal.md
+        </button>
+      </div>
     </>
   );
 }
