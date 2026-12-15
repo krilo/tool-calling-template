@@ -3,8 +3,8 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowDown, ArrowUp, Square } from "lucide-react";
-import { Fragment, useState } from "react";
+import { ArrowDown, ArrowUp, FileText, PanelRightOpen, Square, X } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
@@ -55,17 +55,32 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       transport: new DefaultChatTransport({ api: "/api/chat" }),
     });
 
-  // When the Writer produces text, put it in the document.
-  // This overwrites whatever Henna typed in the meantime. A real problem,
-  // left for you: what should happen when both of them edit?
-  const writerOutput = messages
+  // Keep the last complete document available during a revision or a failed run.
+  const proposals = messages
     .flatMap((message) => message.parts)
-    .findLast((part) => part.type === "tool-writeProposal")?.output?.markdown;
+    .filter((part) => part.type === "tool-writeProposal");
+  const proposal = proposals.findLast(
+    (part) => part.output?.status === "done" && part.output.markdown.trim(),
+  );
+  const [proposalOpen, setProposalOpen] = useState(false);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
 
-  const [appliedOutput, setAppliedOutput] = useState<string>();
-  if (writerOutput && writerOutput !== appliedOutput) {
-    setAppliedOutput(writerOutput);
-    setDocument(writerOutput);
+  useEffect(() => {
+    if (!proposalOpen) return;
+    const frame = requestAnimationFrame(() => editor.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [proposalOpen]);
+
+  const [appliedId, setAppliedId] = useState<string>();
+  if (proposal?.output && proposal.toolCallId !== appliedId) {
+    setAppliedId(proposal.toolCallId);
+    setDocument(proposal.output.markdown);
+  }
+
+  function closeProposal() {
+    setProposalOpen(false);
+    requestAnimationFrame(() => openButton.current?.focus());
   }
 
   const busy = status === "submitted" || status === "streaming";
@@ -99,11 +114,12 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
 
   return (
     <Shell.Root
-      defaultOpen
+      open={proposalOpen}
+      onOpenChange={setProposalOpen}
       data-mock-mode={mockMode || undefined}
       className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100"
     >
-      <Shell.Viewport className="h-full min-w-0 flex-1">
+      <Shell.Viewport className="chat-viewport h-full min-w-0 flex-1">
         <Thread.Root
           autoScroll="follow"
           className="group/thread relative h-full w-full overflow-hidden [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem] [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
@@ -146,6 +162,19 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                             );
                           case "tool-scoutEvents":
                           case "tool-writeProposal":
+                            if (part === proposal) {
+                              return (
+                                <Shell.Trigger
+                                  key={part.toolCallId}
+                                  ref={openButton}
+                                  className="flex items-center gap-3 self-start rounded-2xl bg-white px-4 py-3 text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 hover:ring-black/20"
+                                >
+                                  <FileText size={18} aria-hidden />
+                                  {proposalOpen ? "Hide proposal" : "Open proposal"}
+                                  <PanelRightOpen size={16} aria-hidden className="text-stone-500" />
+                                </Shell.Trigger>
+                              );
+                            }
                             return (
                               <Fragment key={part.toolCallId}>
                                 <ToolActivity
@@ -231,16 +260,38 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
         </Thread.Root>
       </Shell.Viewport>
 
-      {/* Right: the proposal */}
-      {/*<div className="flex min-h-0 flex-col gap-2">
-        <b>Proposal</b>
-        <Textarea
-          className="min-h-0 flex-1 resize-none"
-          value={document}
-          placeholder="The proposal will appear here. You can edit it."
-          onChange={(event) => setDocument(event.target.value)}
-        />
-      </div>*/}
+      {proposal && (
+        <Shell.Sidebar
+          side="right"
+          inert={!proposalOpen}
+          role="complementary"
+          aria-label="Proposal"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeProposal();
+          }}
+          className="proposal-sidebar relative flex h-full w-full shrink-0 flex-col bg-inherit text-stone-900"
+        >
+          <Shell.Grip
+            aria-label="Resize proposal"
+            className="absolute inset-y-0 left-0 z-10 hidden w-3 -translate-x-1/2 cursor-col-resize touch-none select-none items-center justify-center after:h-10 after:w-1 after:rounded-full after:bg-stone-400 hover:after:bg-stone-700 focus-visible:after:bg-stone-700 data-[resizing]:after:bg-stone-700 md:flex"
+          />
+          <button
+            type="button"
+            aria-label="Close proposal"
+            onClick={closeProposal}
+            className="absolute right-3 top-4 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+          >
+            <X size={18} aria-hidden />
+          </button>
+          <textarea
+            ref={editor}
+            aria-label="Proposal text"
+            className="min-h-0 flex-1 resize-none bg-transparent p-5 pr-14 leading-7 focus:outline-none"
+            value={document}
+            onChange={(event) => setDocument(event.target.value)}
+          />
+        </Shell.Sidebar>
+      )}
     </Shell.Root>
   );
 }
