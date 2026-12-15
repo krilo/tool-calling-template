@@ -4,31 +4,23 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Shell } from "@intentface/ui/shell";
+import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
+import { Message } from "@intentface/ui/message";
+import { Thread } from "@intentface/ui/thread";
 import type { CopilotMessage } from "@/lib/agents/planner";
 import type { MockMode } from "@/lib/config";
-
-// THE STARTING POINT
-// This screen is raw on purpose. Everything works, nothing is designed:
-//
-//   - tool calls are printed as JSON
-//   - agent progress is the "log" array inside that JSON (and the server console)
-//   - the proposal is a plain textarea that the Writer overwrites
-//
-// Nothing here is required to stay. Keep the chat, drop the chat, change the
-// layout: the data you need is all in `messages`.
 
 export function Chat({ mockMode }: { mockMode: MockMode }) {
   // The proposal document. Henna can type in it, and so can the Writer.
   const [document, setDocument] = useState("");
-  const [input, setInput] = useState("");
 
   // useChat keeps the conversation and streams the answers in.
   // CopilotMessage makes every part of a message fully typed.
-  const { messages, sendMessage, status, stop, error } = useChat<CopilotMessage>({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
-  });
+  const { messages, sendMessage, status, stop, error } =
+    useChat<CopilotMessage>({
+      transport: new DefaultChatTransport({ api: "/api/chat" }),
+    });
 
   // When the Writer produces text, put it in the document.
   // This overwrites whatever Henna typed in the meantime. A real problem,
@@ -45,91 +37,88 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
 
   const busy = status === "submitted" || status === "streaming";
 
+  function handleSubmit(data: ComposerSubmitData) {
+    if (busy || data.kind !== "message" || !data.text.trim()) return;
+    void sendMessage({ text: data.text }, { body: { document } });
+  }
+
   return (
-    <div className="grid h-screen grid-cols-2 gap-4 p-4 font-mono text-sm">
-      {/* Left: the conversation */}
-      <div className="flex min-h-0 flex-col gap-2">
-        <div>
-          <b>Chat</b> · status: {status}
-          {mockMode && <> · MOCK={mockMode} (no API key needed, no tokens used)</>}
-        </div>
+    <Shell.Root
+      defaultOpen
+      className="group/shell relative flex h-lvh w-lvw overflow-hidden"
+    >
+      <Shell.Viewport className="w-full h-full">
+        <Thread.Root autoScroll="bottom" className="flex h-full w-full flex-col">
+          <div role="status">
+            Chat · {status}
+            {mockMode && ` · MOCK=${mockMode}`}
+          </div>
+          <Thread.Viewport className="min-h-0 flex-1 overflow-y-auto">
+            <Thread.Content
+              role="log"
+              aria-label="Conversation"
+              className="flex w-full flex-col gap-4"
+            >
+              {messages.length === 0 && (
+                <p>Ask for tech and AI events to send people to.</p>
+              )}
+              {messages.map((message) => (
+                <Message.Root
+                  key={message.id}
+                  role={message.role}
+                  className="max-w-full self-start data-[role=user]:self-end"
+                >
+                  <div>{message.role}</div>
+                  {message.parts.map((part, index) => {
+                    switch (part.type) {
+                      case "text":
+                        return (
+                          <Message.Text
+                            key={index}
+                            className="whitespace-pre-wrap [overflow-wrap:anywhere]"
+                          >
+                            {part.text}
+                          </Message.Text>
+                        );
+                      case "tool-scoutEvents":
+                      case "tool-writeProposal":
+                        return (
+                          <pre key={index} className="max-h-96 overflow-auto">
+                            {JSON.stringify(part, null, 2)}
+                          </pre>
+                        );
+                      default:
+                        return null;
+                    }
+                  })}
+                </Message.Root>
+              ))}
+              {error && <p role="alert">Error: {error.message}</p>}
+            </Thread.Content>
+          </Thread.Viewport>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto border p-2">
-          {messages.length === 0 && (
-            <p>Ask for tech and AI events to send people to.</p>
-          )}
-
-          {messages.map((message) => (
-            <div key={message.id}>
-              <b>{message.role}</b>
-              {message.parts.map((part, index) => {
-                switch (part.type) {
-                  // Text from Henna or from the Planner
-                  case "text":
-                    return (
-                      <p key={index} className="whitespace-pre-wrap">
-                        {part.text}
-                      </p>
-                    );
-
-                  // The two tools the Planner can call. A tool part has a
-                  // `state` (input-streaming, input-available, output-available,
-                  // output-error), the `input` the Planner chose and the `output`
-                  // so far. While the tool is still running, `preliminary` is true
-                  // and `output` keeps being replaced with a newer version.
-                  //
-                  //   part.output.searches   for tool-scoutEvents (see ScoutRun)
-                  //   part.output.markdown   for tool-writeProposal (see ProposalDraft)
-                  case "tool-scoutEvents":
-                  case "tool-writeProposal":
-                    return (
-                      <pre
-                        key={index}
-                        className="max-h-96 overflow-auto bg-slate-100 p-2 text-xs"
-                      >
-                        {JSON.stringify(part, null, 2)}
-                      </pre>
-                    );
-
-                  default:
-                    return null;
-                }
-              })}
-            </div>
-          ))}
-
-          {error && <p className="text-red-600">Error: {error.message}</p>}
-        </div>
-
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!input.trim() || busy) return;
-            // The current document travels with every message, so the agents
-            // always see what Henna sees (read in app/api/chat/route.ts)
-            sendMessage({ text: input }, { body: { document } });
-            setInput("");
-          }}
-        >
-          <Textarea
-            value={input}
-            rows={2}
-            placeholder="Say something..."
-            onChange={(event) => setInput(event.target.value)}
-          />
-          {busy ? (
-            <Button type="button" onClick={() => stop()}>
-              Stop
-            </Button>
-          ) : (
-            <Button type="submit">Send</Button>
-          )}
-        </form>
-      </div>
+          <Thread.Composer className="w-full shrink-0">
+            <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
+              <Composer.Container className="flex items-end gap-2">
+                <Composer.Textarea
+                  aria-label="Message"
+                  className="max-h-32 min-w-0 flex-1 overflow-y-auto [&_[data-composer-editor]]:w-full"
+                >
+                  <Composer.Placeholder placeholder="Say something..." />
+                </Composer.Textarea>
+                <Composer.Actions>
+                  <Composer.Submit isGenerating={busy} onStop={stop}>
+                    {busy ? "Stop" : "Send"}
+                  </Composer.Submit>
+                </Composer.Actions>
+              </Composer.Container>
+            </Composer.Root>
+          </Thread.Composer>
+        </Thread.Root>
+      </Shell.Viewport>
 
       {/* Right: the proposal */}
-      <div className="flex min-h-0 flex-col gap-2">
+      {/*<div className="flex min-h-0 flex-col gap-2">
         <b>Proposal</b>
         <Textarea
           className="min-h-0 flex-1 resize-none"
@@ -137,7 +126,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           placeholder="The proposal will appear here. You can edit it."
           onChange={(event) => setDocument(event.target.value)}
         />
-      </div>
-    </div>
+      </div>*/}
+    </Shell.Root>
   );
 }
