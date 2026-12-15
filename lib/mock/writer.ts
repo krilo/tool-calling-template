@@ -54,7 +54,7 @@ ${revision && events.length > 1 ? `\n**Considered, not proposed:** ${events.at(-
 }
 
 export async function* runMockWriter(input: WriterInput): AsyncGenerator<string> {
-  const proposal = buildProposal(input.events, input.document.trim().length > 0);
+  const proposal = buildProposal(input.events, !input.explicitSelection && input.document.trim().length > 0);
 
   // Split into words (keeping the spaces) and send three at a time
   const words = proposal.split(/(?<=\s)/);

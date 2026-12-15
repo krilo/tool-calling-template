@@ -74,3 +74,60 @@ body {
 .root {
   isolation: isolate;
 }
+
+/* Let adjacent cards fade into the chat gutters without covering the text. */
+.event-carousel {
+  --edge: 1.5rem;
+  position: relative;
+  margin-inline: calc(-1 * var(--chat-gutter));
+}
+
+.event-carousel::before,
+.event-carousel::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  width: var(--edge);
+  pointer-events: none;
+  background: linear-gradient(to right, theme(colors.stone.100), transparent);
+}
+
+.event-carousel::before {
+  left: 0;
+}
+
+.event-carousel::after {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.event-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: 0.75rem;
+  padding: 0.25rem var(--edge);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--edge);
+  scrollbar-width: thin;
+}
+
+.event-track > li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 48rem) {
+  .event-track {
+    grid-auto-columns: calc((100% - 1.5rem) / 3);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-track {
+    scroll-behavior: smooth;
+  }
+}

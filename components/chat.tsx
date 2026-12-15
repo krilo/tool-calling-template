@@ -4,13 +4,15 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { ArrowDown, ArrowUp, Square } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
 import { Thread, useThread } from "@intentface/ui/thread";
+import { EventResults } from "./event-results";
 import { ToolActivity } from "./tool-activity";
 import type { CopilotMessage } from "@/lib/agents/planner";
+import { MAX_PROPOSAL_EVENTS, type ScoutPick } from "@/lib/events";
 import type { MockMode } from "@/lib/config";
 
 const chatColumn = "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
@@ -68,6 +70,28 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
 
   const busy = status === "submitted" || status === "streaming";
 
+  const [selected, setSelected] = useState<ScoutPick[]>([]);
+
+  function toggleEvent(event: ScoutPick) {
+    setSelected((current) => {
+      if (current.some((item) => item.slug === event.slug)) {
+        return current.filter((item) => item.slug !== event.slug);
+      }
+      return current.length < MAX_PROPOSAL_EVENTS ? [...current, event] : current;
+    });
+  }
+
+  function submitSelection() {
+    if (busy || !selected.length) return;
+    const text = [
+      "Please draft a proposal for these events.",
+      ...selected.map((event) => `• ${event.title} (${event.start.slice(0, 10)})`),
+    ].join("\n");
+    const selectedSlugs = selected.map((event) => event.slug);
+    void sendMessage({ text }, { body: { document, selectedSlugs } });
+    setSelected([]);
+  }
+
   function handleSubmit(data: ComposerSubmitData) {
     if (busy || data.kind !== "message" || !data.text.trim()) return;
     void sendMessage({ text: data.text }, { body: { document } });
@@ -123,11 +147,19 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                           case "tool-scoutEvents":
                           case "tool-writeProposal":
                             return (
-                              <ToolActivity
-                                key={part.toolCallId}
-                                part={part}
-                                active={busy && message === messages.at(-1)}
-                              />
+                              <Fragment key={part.toolCallId}>
+                                <ToolActivity
+                                  part={part}
+                                  active={busy && message === messages.at(-1)}
+                                />
+                                {part.type === "tool-scoutEvents" && part.output && (
+                                  <EventResults
+                                    searches={part.output.searches}
+                                    selected={selected}
+                                    onToggle={toggleEvent}
+                                  />
+                                )}
+                              </Fragment>
                             );
                           default:
                             return null;
@@ -153,6 +185,28 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
               className="pointer-events-none absolute inset-x-0 bottom-full h-12 bg-gradient-to-t from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-bottom]/thread:opacity-0"
             />
             <ScrollToLatest />
+            {selected.length > 0 && (
+              <div className="mb-2 flex flex-wrap items-center gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
+                <span role="status" className="mr-auto text-stone-700">
+                  {selected.length} of {MAX_PROPOSAL_EVENTS} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelected([])}
+                  className="py-2 text-stone-600 hover:underline"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={submitSelection}
+                  className="rounded-full bg-stone-900 px-4 py-2 font-medium text-white disabled:bg-stone-400"
+                >
+                  Draft proposal
+                </button>
+              </div>
+            )}
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
               <Composer.Container className="flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5">
                 <Composer.Textarea

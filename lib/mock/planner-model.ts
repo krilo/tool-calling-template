@@ -31,7 +31,7 @@ const SEARCHES = [
   { label: "Product and design events", brief: "AI events in Europe for designers and product managers" },
 ];
 
-function decide(prompt: LanguageModelV4Prompt): Reply {
+function decide(prompt: LanguageModelV4Prompt, selectedSlugs?: string[]): Reply {
   const last = prompt.at(-1);
 
   // A tool just finished: comment on its result
@@ -52,10 +52,10 @@ function decide(prompt: LanguageModelV4Prompt): Reply {
       ? last.content.map((part) => (part.type === "text" ? part.text : "")).join(" ")
       : "";
 
-  if (!hasSearched && userTurns <= 1) {
+  if (!selectedSlugs && !hasSearched && userTurns <= 1) {
     return { text: "Happy to help with that. Two quick things first: roughly what budget do you have, and who should go (engineers, designers, a mix)?" };
   }
-  if (!hasSearched || /\b(search|find|look)/i.test(lastText)) {
+  if (!selectedSlugs && (!hasSearched || /\b(search|find|look)/i.test(lastText))) {
     return {
       text: "Got it. I'll look at this from a few angles.",
       toolCall: { name: "scoutEvents", input: { searches: SEARCHES } },
@@ -65,7 +65,7 @@ function decide(prompt: LanguageModelV4Prompt): Reply {
     text: "On it. I'll put the proposal together.",
     toolCall: {
       name: "writeProposal",
-      input: { slugs: mockEvents.slice(0, 3).map((event) => event.slug), notes: lastText },
+      input: { slugs: selectedSlugs ?? mockEvents.slice(0, 3).map((event) => event.slug), notes: lastText },
     },
   };
 }
@@ -86,7 +86,7 @@ function afterSearch(): string {
 
 let callCount = 0;
 
-export function createMockPlannerModel(): LanguageModelV4 {
+export function createMockPlannerModel(selectedSlugs?: string[]): LanguageModelV4 {
   return {
     specificationVersion: "v4",
     provider: "mock",
@@ -98,7 +98,7 @@ export function createMockPlannerModel(): LanguageModelV4 {
     },
 
     doStream: async ({ prompt }) => {
-      const reply = decide(prompt);
+      const reply = decide(prompt, selectedSlugs);
       const chunks: LanguageModelV4StreamPart[] = [
         { type: "stream-start", warnings: [] },
         { type: "text-start", id: "text-1" },
