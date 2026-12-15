@@ -33,7 +33,7 @@ export function EventCard({
   return (
     <Card
       className={cn(
-        "space-y-3 border-stone-200 bg-white p-4 text-stone-900 shadow-sm [overflow-wrap:anywhere]",
+        "flex h-full flex-col gap-3 border-stone-200 bg-white p-4 text-stone-900 shadow-sm [overflow-wrap:anywhere]",
         selected && "border-stone-900 ring-1 ring-stone-900",
       )}
     >
@@ -53,7 +53,7 @@ export function EventCard({
         </p>
       </div>
       <p className="text-sm leading-6 text-stone-700">{event.why}</p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-auto flex flex-wrap items-center gap-1.5">
         {Array.from(tags, (tag) => (
           <Badge
             key={tag}
@@ -63,7 +63,7 @@ export function EventCard({
             {tag[0].toUpperCase() + tag.slice(1).replaceAll("_", " ")}
           </Badge>
         ))}
-        <label className="ml-auto flex cursor-pointer items-center gap-2 py-1 text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:disabled]:text-stone-400">
+        <label className="mt-1 flex w-full cursor-pointer items-center gap-2 py-1 text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:disabled]:text-stone-400">
           <input
             type="checkbox"
             aria-label={`Select ${event.title}`}

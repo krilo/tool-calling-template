@@ -23,17 +23,19 @@ export function EventResults({
   if (!events.size) return null;
 
   return (
-    <ul aria-label="Suggested events" className="space-y-3">
-      {Array.from(events.values(), (event) => (
-        <li key={event.slug}>
-          <EventCard
-            event={event}
-            selected={selected.some((item) => item.slug === event.slug)}
-            atLimit={selected.length >= MAX_PROPOSAL_EVENTS}
-            onToggle={onToggle}
-          />
-        </li>
-      ))}
-    </ul>
+    <div className="event-carousel">
+      <ul aria-label="Suggested events" tabIndex={0} className="event-track">
+        {Array.from(events.values(), (event) => (
+          <li key={event.slug} data-page-label={`Show ${event.title}`}>
+            <EventCard
+              event={event}
+              selected={selected.some((item) => item.slug === event.slug)}
+              atLimit={selected.length >= MAX_PROPOSAL_EVENTS}
+              onToggle={onToggle}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
