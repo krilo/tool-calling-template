@@ -90,7 +90,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             <Thread.Content
               role="log"
               aria-label="Conversation"
-              className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 px-3 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)] sm:px-0"
+              className="mx-auto flex min-h-full w-full max-w-screen-md flex-col gap-4 px-3 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)] sm:px-0"
             >
               {messages.length === 0 && (
                 <p>Ask for tech and AI events to send people to.</p>
@@ -143,7 +143,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             </Thread.Content>
           </Thread.Viewport>
 
-          <Thread.Composer className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-md bg-gradient-to-t from-stone-100 via-stone-100 to-transparent px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-0">
+          <Thread.Composer className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-screen-md bg-gradient-to-t from-stone-100 via-stone-100 to-transparent px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-0">
             <ScrollToLatest />
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
               <Composer.Container className="flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5">
