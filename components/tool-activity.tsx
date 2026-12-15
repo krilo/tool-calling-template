@@ -182,22 +182,6 @@ function SearchDetails({ run }: { run: ScoutRun }) {
     <div className="ml-[7px] space-y-3 border-l border-stone-300 py-2 pl-4">
       <p>{run.brief}</p>
       {run.error && <p role="alert">{run.error}</p>}
-      {run.events.map((event) => (
-        <div key={event.slug}>
-          <a
-            href={event.url || event.page}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-stone-900 underline underline-offset-2"
-          >
-            {event.title}
-          </a>
-          <p>
-            {event.start.slice(0, 10)} · {event.city || event.mode}
-          </p>
-          <p>{event.why}</p>
-        </div>
-      ))}
       {run.log.length > 0 && (
         <ol className="space-y-1 text-xs">
           {run.log.map((line, index) => (

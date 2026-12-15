@@ -10,8 +10,8 @@ const DEFAULT_MODEL = process.env.MODEL ?? "gemini-3.1-flash-lite";
 
 // In mock mode the Planner runs on a scripted model that needs no API key.
 // (The Scout and the Writer skip the LLM completely in mock mode.)
-export const plannerModel = () =>
-  getMockMode() ? createMockPlannerModel() : google(DEFAULT_MODEL);
+export const plannerModel = (selectedSlugs?: string[]) =>
+  getMockMode() ? createMockPlannerModel(selectedSlugs) : google(DEFAULT_MODEL);
 
 export const scoutModel = () => google(DEFAULT_MODEL);
 

@@ -1,0 +1,50 @@
+/* One marker per reachable snap position. Desktop keeps three cards in view. */
+@supports (scroll-marker-group: after) and selector(::scroll-marker:target-current) {
+  .event-carousel:has(.event-track > li:nth-child(2)) {
+    padding-bottom: 1.75rem;
+  }
+
+  .event-track:has(> li:nth-child(2)) {
+    scroll-marker-group: after;
+    scrollbar-width: none;
+  }
+
+  .event-track::scroll-marker-group {
+    display: flex;
+    justify-content: center;
+    position: absolute;
+    inset-inline: var(--edge);
+    bottom: 0;
+  }
+
+  .event-track > li::scroll-marker {
+    content: "" / attr(data-page-label);
+    width: 1.25rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    cursor: pointer;
+    background: radial-gradient(circle, #c5c3c1 3px, transparent 3.75px);
+  }
+
+  .event-track > li::scroll-marker:target-current {
+    background: radial-gradient(circle, #292524 3.5px, transparent 4.25px);
+  }
+
+  .event-track > li::scroll-marker:focus-visible {
+    outline: 2px solid #57534e;
+  }
+
+  @media (min-width: 48rem) {
+    .event-carousel:not(:has(.event-track > li:nth-child(4))) {
+      padding-bottom: 0;
+    }
+
+    .event-track:not(:has(> li:nth-child(4))) {
+      scroll-marker-group: none;
+    }
+
+    .event-track > li:nth-last-child(-n + 2)::scroll-marker {
+      content: none;
+    }
+  }
+}

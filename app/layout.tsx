@@ -24,6 +24,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        {/* eslint-disable-next-line @next/next/no-css-tags -- Keep experimental carousel selectors out of Turbopack. */}
+        <link rel="stylesheet" href="/event-pagination.css" />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased root`}
       >
