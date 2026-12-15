@@ -3,14 +3,41 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, Square } from "lucide-react";
 import { useState } from "react";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
-import { Thread } from "@intentface/ui/thread";
+import { Thread, useThread } from "@intentface/ui/thread";
 import type { CopilotMessage } from "@/lib/agents/planner";
 import type { MockMode } from "@/lib/config";
+
+function ScrollToLatest() {
+  const { isAtBottom, scrollToBottom } = useThread();
+
+  if (isAtBottom) return null;
+
+  return (
+    <button
+      type="button"
+      aria-label="Scroll to latest"
+      onClick={() => scrollToBottom()}
+      className="absolute bottom-full left-1/2 mb-3 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-white text-stone-600 shadow-md ring-1 ring-black/10 hover:text-stone-900"
+    >
+      <ArrowDown size={16} aria-hidden />
+    </button>
+  );
+}
+
+function groupTurns(messages: CopilotMessage[]) {
+  const turns: CopilotMessage[][] = [];
+  for (const message of messages) {
+    const current = turns.at(-1);
+    if (!current || message.role === "user") turns.push([message]);
+    else current.push(message);
+  }
+  return turns;
+}
 
 export function Chat({ mockMode }: { mockMode: MockMode }) {
   // The proposal document. Henna can type in it, and so can the Writer.
@@ -46,62 +73,80 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
   return (
     <Shell.Root
       defaultOpen
+      data-mock-mode={mockMode || undefined}
       className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100"
     >
-      <Shell.Viewport className="w-full h-full">
+      <Shell.Viewport className="h-full min-w-0 flex-1">
         <Thread.Root
-          autoScroll="bottom"
-          className="mx-auto flex h-full w-full max-w-md flex-col"
+          autoScroll="follow"
+          className="relative h-full w-full overflow-hidden [--thread-inset-top:1rem] [--thread-composer-gap:2rem]"
         >
           {/*<div role="status">
             Chat · {status}
             {mockMode && ` · MOCK=${mockMode}`}
           </div>*/}
-          <Thread.Viewport className="min-h-0 flex-1 overflow-y-auto">
+          <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
             <Thread.Content
               role="log"
               aria-label="Conversation"
-              className="flex w-full flex-col gap-4"
+              className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 px-3 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)] sm:px-0"
             >
               {messages.length === 0 && (
                 <p>Ask for tech and AI events to send people to.</p>
               )}
-              {messages.map((message) => (
-                <Message.Root
-                  key={message.id}
-                  role={message.role}
-                  className="max-w-full self-start data-[role=user]:max-w-[75%] data-[role=user]:self-end"
+              {groupTurns(messages).map((turn) => (
+                <Message.Turn
+                  key={turn[0].id}
+                  className="flex flex-col gap-4 last:min-h-[var(--thread-turn-min-height)]"
                 >
-                  <div>{message.role}</div>
-                  {message.parts.map((part, index) => {
-                    switch (part.type) {
-                      case "text":
-                        return (
-                          <Message.Text
-                            key={index}
-                            className="whitespace-pre-wrap [overflow-wrap:anywhere]"
-                          >
-                            {part.text}
-                          </Message.Text>
-                        );
-                      case "tool-scoutEvents":
-                      case "tool-writeProposal":
-                        return (
-                          <pre key={index} className="max-h-96 overflow-auto">
-                            {JSON.stringify(part, null, 2)}
-                          </pre>
-                        );
-                      default:
-                        return null;
-                    }
-                  })}
-                </Message.Root>
+                  {turn.map((message) => (
+                    <Message.Root
+                      key={message.id}
+                      role={message.role}
+                      aria-label={message.role}
+                      className={
+                        message.role === "user"
+                          ? "max-w-[75%] self-end rounded-3xl bg-stone-200 px-4 py-2.5"
+                          : "max-w-full self-start"
+                      }
+                    >
+                      {message.parts.map((part, index) => {
+                        switch (part.type) {
+                          case "text":
+                            return (
+                              <Message.Text
+                                key={index}
+                                className="whitespace-pre-wrap [overflow-wrap:anywhere]"
+                              >
+                                {part.text}
+                              </Message.Text>
+                            );
+                          case "tool-scoutEvents":
+                          case "tool-writeProposal":
+                            return (
+                              <details key={index}>
+                                <summary className="cursor-pointer">
+                                  {part.type === "tool-scoutEvents" ? "Event search" : "Proposal"} details
+                                </summary>
+                                <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                                  {JSON.stringify(part, null, 2)}
+                                </pre>
+                              </details>
+                            );
+                          default:
+                            return null;
+                        }
+                      })}
+                    </Message.Root>
+                  ))}
+                </Message.Turn>
               ))}
               {error && <p role="alert">Error: {error.message}</p>}
             </Thread.Content>
           </Thread.Viewport>
 
-          <Thread.Composer className="w-full shrink-0 px-3 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-0">
+          <Thread.Composer className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-md bg-gradient-to-t from-stone-100 via-stone-100 to-transparent px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-0">
+            <ScrollToLatest />
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
               <Composer.Container className="flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5">
                 <Composer.Textarea
