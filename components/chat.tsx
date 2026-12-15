@@ -13,6 +13,8 @@ import { ToolActivity } from "./tool-activity";
 import type { CopilotMessage } from "@/lib/agents/planner";
 import type { MockMode } from "@/lib/config";
 
+const chatColumn = "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
+
 function ScrollToLatest() {
   const { isAtBottom, scrollToBottom } = useThread();
 
@@ -80,17 +82,13 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       <Shell.Viewport className="h-full min-w-0 flex-1">
         <Thread.Root
           autoScroll="follow"
-          className="relative h-full w-full overflow-hidden [--thread-inset-top:1rem] [--thread-composer-gap:2rem]"
+          className="group/thread relative h-full w-full overflow-hidden [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem] [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
-          {/*<div role="status">
-            Chat · {status}
-            {mockMode && ` · MOCK=${mockMode}`}
-          </div>*/}
           <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
             <Thread.Content
               role="log"
               aria-label="Conversation"
-              className="mx-auto flex min-h-full w-full max-w-screen-md flex-col gap-4 px-3 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)] sm:px-0"
+              className={`${chatColumn} flex min-h-full flex-col gap-6 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
             >
               {messages.length === 0 && (
                 <p>Ask for tech and AI events to send people to.</p>
@@ -98,7 +96,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
               {groupTurns(messages).map((turn) => (
                 <Message.Turn
                   key={turn[0].id}
-                  className="flex flex-col gap-4 last:min-h-[var(--thread-turn-min-height)]"
+                  className="flex flex-col gap-6 last:min-h-[var(--thread-turn-min-height)]"
                 >
                   {turn.map((message) => (
                     <Message.Root
@@ -107,8 +105,8 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       aria-label={message.role}
                       className={
                         message.role === "user"
-                          ? "max-w-[75%] self-end rounded-3xl bg-stone-200 px-4 py-2.5"
-                          : "w-full self-start"
+                          ? "max-w-[75%] self-end rounded-3xl bg-stone-200 px-4 py-2"
+                          : "flex w-full flex-col gap-3"
                       }
                     >
                       {message.parts.map((part, index) => {
@@ -143,7 +141,17 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             </Thread.Content>
           </Thread.Viewport>
 
-          <Thread.Composer className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-screen-md bg-gradient-to-t from-stone-100 via-stone-100 to-transparent px-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-0">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--thread-inset-top)] bg-gradient-to-b from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-top]/thread:opacity-0"
+          />
+          <Thread.Composer
+            className={`${chatColumn} absolute inset-x-0 bottom-0 bg-stone-100 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]`}
+          >
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 bottom-full h-12 bg-gradient-to-t from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-bottom]/thread:opacity-0"
+            />
             <ScrollToLatest />
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
               <Composer.Container className="flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5">

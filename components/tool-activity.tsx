@@ -89,20 +89,20 @@ export function ToolActivity({
     <Reasoning.Root
       isStreaming={running}
       defaultOpen={false}
-      className="my-3 text-sm text-stone-600 [overflow-wrap:anywhere]"
+      className="text-sm text-stone-600 [overflow-wrap:anywhere]"
     >
       <ActivityLabel label={label} />
       <Reasoning.Content className={panelClass}>
         {error && <p role="alert">{error}</p>}
         {part.type === "tool-scoutEvents" && part.output && (
-          <Steps.Root className="space-y-1 py-1">
+          <Steps.Root className="space-y-1 pt-1">
             {part.output.searches.map((run, index) => (
               <SearchStep key={index} run={run} active={running} />
             ))}
           </Steps.Root>
         )}
         {part.type === "tool-writeProposal" && part.output?.markdown && (
-          <p className="whitespace-pre-wrap py-2 leading-6 text-stone-900">
+          <p className="whitespace-pre-wrap pt-2 leading-6 text-stone-900">
             {part.output.markdown}
           </p>
         )}
