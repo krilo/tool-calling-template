@@ -1,4 +1,6 @@
 // @/lib/events.ts
+export const MAX_PROPOSAL_EVENTS = 5;
+
 // The shape of an event as events.intentface.com returns it.
 // These are facts from the data source. The agents pass them along untouched,
 // so the UI can trust them more than anything the LLM writes.

@@ -12,7 +12,7 @@ import {
   type CopilotMessage,
 } from "@/lib/agents/planner";
 import { getMockMode } from "@/lib/config";
-import type { EventItem } from "@/lib/events";
+import { MAX_PROPOSAL_EVENTS, type EventItem } from "@/lib/events";
 import { mockEvents } from "@/lib/mock/scout";
 import { plannerModel } from "@/lib/models";
 
@@ -34,16 +34,32 @@ export async function POST(req: Request) {
   // messages: the conversation so far
   // document: the proposal as it is in the browser right now (see the
   //           sendMessage call in components/chat.tsx)
-  const { messages, document = "" }: { messages: CopilotMessage[]; document?: string } =
-    await req.json();
+  const { messages, document = "", selectedSlugs }: {
+    messages: CopilotMessage[];
+    document?: string;
+    selectedSlugs?: string[];
+  } = await req.json();
 
   // The server keeps nothing between requests. Events found earlier are read
   // back from the conversation, so the Writer can use them.
   const knownEvents = collectKnownEvents(messages);
-  const tools = createPlannerTools({ document, knownEvents });
+  if (selectedSlugs !== undefined && (
+    !Array.isArray(selectedSlugs) ||
+    !selectedSlugs.length ||
+    selectedSlugs.length > MAX_PROPOSAL_EVENTS ||
+    new Set(selectedSlugs).size !== selectedSlugs.length ||
+    selectedSlugs.some((slug) => !knownEvents.has(slug))
+  )) {
+    return new Response("Invalid event selection.", { status: 400 });
+  }
+  const tools = createPlannerTools({ document, knownEvents, selectedSlugs });
 
   const result = streamText({
-    model: plannerModel(),
+    model: plannerModel(selectedSlugs),
+    prepareStep: ({ stepNumber }) =>
+      selectedSlugs && stepNumber === 0
+        ? { toolChoice: { type: "tool", toolName: "writeProposal" } }
+        : {},
     instructions: plannerInstructions(document),
 
     // Convert UIMessages from the frontend to ModelMessages for the LLM.

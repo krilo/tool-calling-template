@@ -2,7 +2,7 @@
 import { tool, type InferUITools, type UIDataTypes, type UIMessage } from "ai";
 import { z } from "zod";
 import { today } from "../config";
-import { describeEvent, type EventItem, type ScoutPick } from "../events";
+import { MAX_PROPOSAL_EVENTS, describeEvent, type EventItem, type ScoutPick } from "../events";
 import { runScout } from "./scout";
 import { runWriter, WRITER_SKILL } from "./writer";
 
@@ -56,10 +56,11 @@ export type ProposalDraft = {
 // Things the tools need from the current request
 export type PlannerContext = {
   document: string; // the proposal as Henna sees it right now
+  selectedSlugs?: string[];
   knownEvents: Map<string, EventItem>; // every event found so far, by slug
 };
 
-export function createPlannerTools({ document, knownEvents }: PlannerContext) {
+export function createPlannerTools({ document, knownEvents, selectedSlugs }: PlannerContext) {
   return {
     scoutEvents: tool({
       description:
@@ -158,8 +159,10 @@ export function createPlannerTools({ document, knownEvents }: PlannerContext) {
         slugs: z
           .array(z.string())
           .min(1)
-          .max(5)
-          .describe("Slugs of the events to propose"),
+          .max(MAX_PROPOSAL_EVENTS)
+          .describe(selectedSlugs
+            ? `Use exactly these selected event slugs: ${JSON.stringify(selectedSlugs)}`
+            : "Slugs of the events to propose"),
         notes: z
           .string()
           .describe(
@@ -173,7 +176,8 @@ export function createPlannerTools({ document, knownEvents }: PlannerContext) {
           skill: WRITER_SKILL,
           markdown: "",
         };
-        const events = slugs
+        // An explicit card selection takes precedence over model guesses.
+        const events = (selectedSlugs ?? slugs)
           .map((slug) => knownEvents.get(slug))
           .filter((event) => event !== undefined);
 
@@ -184,7 +188,7 @@ export function createPlannerTools({ document, knownEvents }: PlannerContext) {
 
         console.log(`[writer] drafting with skill "${WRITER_SKILL}" for ${events.length} events`);
         yield { ...draft };
-        for await (const markdown of runWriter({ events, notes, document, abortSignal })) {
+        for await (const markdown of runWriter({ events, notes, document, abortSignal, explicitSelection: !!selectedSlugs })) {
           draft.markdown = markdown;
           yield { ...draft };
         }

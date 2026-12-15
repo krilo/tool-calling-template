@@ -18,6 +18,7 @@ export type WriterInput = {
   notes: string; // what Henna wants: budget, who goes, changes to make...
   document: string; // the proposal as it is now (may be empty, may be edited by Henna)
   abortSignal?: AbortSignal;
+  explicitSelection?: boolean;
 };
 
 // Yields the proposal as it grows: each value is the full text so far.
