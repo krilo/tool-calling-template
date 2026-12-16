@@ -4,7 +4,7 @@ import { z } from "zod";
 import { today } from "../config";
 import { MAX_PROPOSAL_EVENTS, describeEvent, type EventItem, type ScoutPick } from "../events";
 import { runScout } from "./scout";
-import { runWriter, WRITER_SKILL } from "./writer";
+import { runWriter, WRITER_SKILL } from "../proposal/writer";
 
 // THE PLANNER
 // The Planner is the agent Henna talks to. It does not search or write

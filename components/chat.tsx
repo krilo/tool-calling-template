@@ -3,7 +3,14 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowDown, ArrowUp, FileText, PanelRightOpen, Square, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  FileText,
+  PanelRightOpen,
+  Square,
+  X,
+} from "lucide-react";
 import { Fragment, useRef, useState } from "react";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
@@ -17,7 +24,8 @@ import type { CopilotMessage } from "@/lib/agents/planner";
 import { MAX_PROPOSAL_EVENTS, type ScoutPick } from "@/lib/events";
 import type { MockMode } from "@/lib/config";
 
-const chatColumn = "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
+const chatColumn =
+  "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
 
 function ScrollToLatest() {
   const { isAtBottom, scrollToBottom } = useThread();
@@ -72,7 +80,9 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       if (current.some((item) => item.slug === event.slug)) {
         return current.filter((item) => item.slug !== event.slug);
       }
-      return current.length < MAX_PROPOSAL_EVENTS ? [...current, event] : current;
+      return current.length < MAX_PROPOSAL_EVENTS
+        ? [...current, event]
+        : current;
     });
   }
 
@@ -80,7 +90,9 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
     if (busy || !selected.length) return;
     const text = [
       "Please draft a proposal for these events.",
-      ...selected.map((event) => `• ${event.title} (${event.start.slice(0, 10)})`),
+      ...selected.map(
+        (event) => `• ${event.title} (${event.start.slice(0, 10)})`,
+      ),
     ].join("\n");
     const selectedSlugs = selected.map((event) => event.slug);
     draft.begin();
@@ -152,8 +164,14 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                                   className="flex items-center gap-3 self-start rounded-2xl bg-white px-4 py-3 text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 hover:ring-black/20"
                                 >
                                   <FileText size={18} aria-hidden />
-                                  {proposalOpen ? "Hide proposal" : "Open proposal"}
-                                  <PanelRightOpen size={16} aria-hidden className="text-stone-500" />
+                                  {proposalOpen
+                                    ? "Hide proposal"
+                                    : "Open proposal"}
+                                  <PanelRightOpen
+                                    size={16}
+                                    aria-hidden
+                                    className="text-stone-500"
+                                  />
                                 </Shell.Trigger>
                               );
                             }
@@ -163,13 +181,14 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                                   part={part}
                                   active={busy && message === messages.at(-1)}
                                 />
-                                {part.type === "tool-scoutEvents" && part.output && (
-                                  <EventResults
-                                    searches={part.output.searches}
-                                    selected={selected}
-                                    onToggle={toggleEvent}
-                                  />
-                                )}
+                                {part.type === "tool-scoutEvents" &&
+                                  part.output && (
+                                    <EventResults
+                                      searches={part.output.searches}
+                                      selected={selected}
+                                      onToggle={toggleEvent}
+                                    />
+                                  )}
                               </Fragment>
                             );
                           default:
@@ -224,7 +243,10 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                   aria-label="Message"
                   className="max-h-40 min-w-0 flex-1 overflow-y-auto py-2 leading-6 [&_[data-composer-editor]]:w-full [&_[data-composer-editor]]:outline-none"
                 >
-                  <Composer.Placeholder placeholder="Say something..." className="text-stone-500" />
+                  <Composer.Placeholder
+                    placeholder="Say something..."
+                    className="text-stone-500"
+                  />
                 </Composer.Textarea>
                 <Composer.Actions>
                   <Composer.Submit
@@ -233,7 +255,11 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                     aria-label={busy ? "Stop response" : "Send message"}
                     className="grid size-10 place-items-center rounded-full bg-stone-900 text-white disabled:bg-stone-200 disabled:text-stone-500"
                   >
-                    {busy ? <Square size={14} fill="currentColor" /> : <ArrowUp size={20} />}
+                    {busy ? (
+                      <Square size={14} fill="currentColor" />
+                    ) : (
+                      <ArrowUp size={20} />
+                    )}
                   </Composer.Submit>
                 </Composer.Actions>
               </Composer.Container>

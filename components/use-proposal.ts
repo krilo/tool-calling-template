@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { CopilotMessage } from "@/lib/agents/planner";
-import { beginProposal, mergeProposal, updateProposal, mapOffset } from "@/lib/proposal-merge";
+import { beginProposal, mergeProposal, updateProposal, mapOffset } from "@/lib/proposal/merge";
 
 export function useProposal(messages: CopilotMessage[], busy: boolean) {
   const calls = messages.flatMap((message) => message.parts)

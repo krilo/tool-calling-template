@@ -1,8 +1,8 @@
-// @/lib/mock/writer.ts
-import type { ProposalEdit } from "../proposal-edits";
-import type { WriterInput } from "../agents/writer";
+// @/lib/proposal/mock-writer.ts
+import type { ProposalEdit } from "./edits";
+import type { WriterInput } from "./writer";
 import type { EventItem } from "../events";
-import { sleep } from "./sleep";
+import { sleep } from "../mock/sleep";
 
 // MOCK WRITER
 // Builds a proposal in the house format from the chosen events, without an

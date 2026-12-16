@@ -34,7 +34,7 @@ browser ──► Planner ──► scoutEvents ──► Scout ┐
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | **Planner** | The one the user talks to. Asks for missing context, decides what to search for, and hands work to the other two.                                  | [lib/agents/planner.ts](lib/agents/planner.ts)     |
 | **Scout**   | Runs one search angle against the event database and returns a shortlist. The Planner starts two to four Scouts at the same time.              | [lib/agents/scout.ts](lib/agents/scout.ts)         |
-| **Writer**  | Drafts or revises the proposal. Follows the house format in [skills/event-proposal/SKILL.md](skills/event-proposal/SKILL.md).                   | [lib/agents/writer.ts](lib/agents/writer.ts)       |
+| **Writer**  | Drafts or revises the proposal. Follows the house format in [skills/event-proposal/SKILL.md](skills/event-proposal/SKILL.md).                   | [lib/proposal/writer.ts](lib/proposal/writer.ts)       |
 
 Some terms, in case they are new:
 
@@ -52,8 +52,9 @@ components/
   chat.tsx               The whole UI. Start here.
   ui/                    shadcn/ui components (default styling)
 lib/
-  agents/                Planner, Scout and Writer: prompts and tools
-  mock/                  Mock mode: canned searches, canned proposal, sample events
+  agents/                Planner and Scout prompts and tools
+  mock/                  Mock planner, canned searches and sample events
+  proposal/              Writer, mock Writer, targeted edits and merge tests
   mcp.ts                 Connection to the events MCP server
   models.ts              Which model each agent uses
   skills.ts              Loads a skill file
@@ -163,7 +164,7 @@ Try `Change the next step to Confirm attendance by Friday.`, `Replace "estimated
 
 If edits overlap, the editor keeps your wording and offers **Review AI draft** for comparison. Stopping a revision rolls back the partial AI changes.
 
-Run `node --test lib/proposal-merge.test.mjs` to test merging and caret offsets.
+Run `node --test lib/proposal/merge.test.mjs` to test merging and caret offsets.
 
 ## What is raw on purpose
 

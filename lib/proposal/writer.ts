@@ -5,8 +5,8 @@ import { getMockMode, today } from "../config";
 import { describeEvent, type EventItem } from "../events";
 import { writerModel } from "../models";
 import { loadSkill } from "../skills";
-import { mockEdits, runMockWriter } from "../mock/writer";
-import { revisionFrames, type WriterFrame } from "../proposal-edits";
+import { mockEdits, runMockWriter } from "./mock-writer";
+import { revisionFrames, type WriterFrame } from "./edits";
 
 export const WRITER_SKILL = "event-proposal";
 

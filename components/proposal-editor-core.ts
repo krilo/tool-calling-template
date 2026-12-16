@@ -8,7 +8,7 @@ import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
-import { mapOffset } from "@/lib/proposal-merge";
+import { mapOffset } from "@/lib/proposal/merge";
 
 // A single preformatted text block keeps Markdown literal, including blank
 // lines and trailing spaces. Both modes use the same selection/caret logic.
