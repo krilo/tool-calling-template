@@ -159,6 +159,7 @@ body {
     min-width: 20rem;
     max-width: calc(100vw - 24rem);
     width: var(--proposal-width);
+    border-left: 1px solid rgb(0 0 0 / 6%);
   }
 
   .proposal-sidebar[data-state="collapsed"] {
