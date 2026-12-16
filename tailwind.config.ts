@@ -4,7 +4,6 @@ import tailwindcssAnimate from "tailwindcss-animate";
 const appFont = ["var(--font-lars)", "system-ui", "sans-serif"];
 
 export default {
-    darkMode: ["class"],
     content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
