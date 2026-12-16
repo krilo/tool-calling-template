@@ -8,6 +8,7 @@ const lars = localFont({
     { path: "./fonts/Lars-Medium.woff2", weight: "500" },
   ],
   variable: "--font-lars",
+  adjustFontFallback: false,
   display: "swap",
 });
 
