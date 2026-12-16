@@ -118,15 +118,18 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           autoScroll="follow"
           className="group/thread relative h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
+          <h1
+            aria-hidden={messages.length > 0}
+            className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 aria-hidden:opacity-0 sm:text-3xl"
+          >
+            Ask for tech and AI events to send people to.
+          </h1>
           <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
             <Thread.Content
               role="log"
               aria-label="Conversation"
               className={`${chatColumn} flex min-h-full flex-col gap-6 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
             >
-              {messages.length === 0 && (
-                <p>Ask for tech and AI events to send people to.</p>
-              )}
               {groupTurns(messages).map((turn) => (
                 <Message.Turn
                   key={turn[0].id}

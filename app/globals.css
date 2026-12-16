@@ -127,6 +127,27 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .chat-title {
+    transition-property: opacity, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); /* easeOutExpo */
+  }
+
+  .chat-title[aria-hidden="false"] {
+    transition-delay: 1s;
+  }
+
+  @starting-style {
+    .chat-title {
+      opacity: 0;
+      transform: translateY(1rem);
+    }
+  }
+
+  .chat-title[aria-hidden="true"] {
+    transform: translateY(-1rem);
+  }
+
   .event-track {
     scroll-behavior: smooth;
   }
