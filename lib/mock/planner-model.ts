@@ -38,6 +38,9 @@ function decide(prompt: LanguageModelV4Prompt, selectedSlugs?: string[]): Reply 
   if (last?.role === "tool") {
     const result = last.content.find((part) => part.type === "tool-result");
     if (result?.toolName === "scoutEvents") return { text: afterSearch() };
+    if (result?.output.type === "text" && result.output.value.startsWith("No changes made")) {
+      return { text: 'I left the draft unchanged. Try “Change the title to …” or “Replace "old phrase" with "new phrase"”.' };
+    }
     return { text: "The draft is in the document. Tell me what you'd like to change, or edit it yourself." };
   }
 
