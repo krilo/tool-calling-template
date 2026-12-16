@@ -162,11 +162,11 @@ export function ProposalEditor({ draft, open }: Props) {
       <div ref={host} onCompositionEnd={() => setComposition((n) => n + 1)}
         id="proposal-panel" role="tabpanel" aria-label={source ? "Markdown" : "Visual"}
         className="min-h-0 flex-1 overflow-y-auto px-5 pb-12 pt-7" />
-      <div className="shrink-0 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      <div className="shrink-0 px-5 pt-3 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]">
         <button
           type="button"
           onClick={downloadProposal}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-stone-900 px-4 py-3 text-sm font-medium text-white hover:bg-stone-800"
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-stone-900 px-4 text-sm font-medium text-white hover:bg-stone-800"
         >
           <Download size={16} aria-hidden />
           Download Proposal.md

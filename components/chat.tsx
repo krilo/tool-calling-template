@@ -111,12 +111,12 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       open={proposalOpen}
       onOpenChange={setProposalOpen}
       data-mock-mode={mockMode || undefined}
-      className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100"
+      className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
     >
       <Shell.Viewport className="chat-viewport h-full min-w-0 flex-1">
         <Thread.Root
           autoScroll="follow"
-          className="group/thread relative h-full w-full overflow-hidden [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem] [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
+          className="group/thread relative h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
           <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
             <Thread.Content
