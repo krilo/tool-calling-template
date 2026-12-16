@@ -3,19 +3,29 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowDown, ArrowUp, Square } from "lucide-react";
-import { Fragment, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  FileText,
+  PanelRightOpen,
+  Square,
+  X,
+} from "lucide-react";
+import { Fragment, useRef, useState } from "react";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
 import { Thread, useThread } from "@intentface/ui/thread";
+import { ProposalEditor } from "./proposal-editor";
+import { useProposal } from "./use-proposal";
 import { EventResults } from "./event-results";
 import { ToolActivity } from "./tool-activity";
 import type { CopilotMessage } from "@/lib/agents/planner";
 import { MAX_PROPOSAL_EVENTS, type ScoutPick } from "@/lib/events";
 import type { MockMode } from "@/lib/config";
 
-const chatColumn = "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
+const chatColumn =
+  "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
 
 function ScrollToLatest() {
   const { isAtBottom, scrollToBottom } = useThread();
@@ -45,9 +55,6 @@ function groupTurns(messages: CopilotMessage[]) {
 }
 
 export function Chat({ mockMode }: { mockMode: MockMode }) {
-  // The proposal document. Henna can type in it, and so can the Writer.
-  const [document, setDocument] = useState("");
-
   // useChat keeps the conversation and streams the answers in.
   // CopilotMessage makes every part of a message fully typed.
   const { messages, sendMessage, status, stop, error } =
@@ -55,20 +62,16 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       transport: new DefaultChatTransport({ api: "/api/chat" }),
     });
 
-  // When the Writer produces text, put it in the document.
-  // This overwrites whatever Henna typed in the meantime. A real problem,
-  // left for you: what should happen when both of them edit?
-  const writerOutput = messages
-    .flatMap((message) => message.parts)
-    .findLast((part) => part.type === "tool-writeProposal")?.output?.markdown;
-
-  const [appliedOutput, setAppliedOutput] = useState<string>();
-  if (writerOutput && writerOutput !== appliedOutput) {
-    setAppliedOutput(writerOutput);
-    setDocument(writerOutput);
-  }
-
   const busy = status === "submitted" || status === "streaming";
+  const draft = useProposal(messages, busy);
+  const { proposal, document } = draft;
+  const [proposalOpen, setProposalOpen] = useState(false);
+  const openButton = useRef<HTMLButtonElement>(null);
+
+  function closeProposal() {
+    setProposalOpen(false);
+    requestAnimationFrame(() => openButton.current?.focus());
+  }
 
   const [selected, setSelected] = useState<ScoutPick[]>([]);
 
@@ -77,7 +80,9 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       if (current.some((item) => item.slug === event.slug)) {
         return current.filter((item) => item.slug !== event.slug);
       }
-      return current.length < MAX_PROPOSAL_EVENTS ? [...current, event] : current;
+      return current.length < MAX_PROPOSAL_EVENTS
+        ? [...current, event]
+        : current;
     });
   }
 
@@ -85,28 +90,33 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
     if (busy || !selected.length) return;
     const text = [
       "Please draft a proposal for these events.",
-      ...selected.map((event) => `• ${event.title} (${event.start.slice(0, 10)})`),
+      ...selected.map(
+        (event) => `• ${event.title} (${event.start.slice(0, 10)})`,
+      ),
     ].join("\n");
     const selectedSlugs = selected.map((event) => event.slug);
+    draft.begin();
     void sendMessage({ text }, { body: { document, selectedSlugs } });
     setSelected([]);
   }
 
   function handleSubmit(data: ComposerSubmitData) {
     if (busy || data.kind !== "message" || !data.text.trim()) return;
+    draft.begin();
     void sendMessage({ text: data.text }, { body: { document } });
   }
 
   return (
     <Shell.Root
-      defaultOpen
+      open={proposalOpen}
+      onOpenChange={setProposalOpen}
       data-mock-mode={mockMode || undefined}
-      className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100"
+      className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
     >
-      <Shell.Viewport className="h-full min-w-0 flex-1">
+      <Shell.Viewport className="chat-viewport h-full min-w-0 flex-1">
         <Thread.Root
           autoScroll="follow"
-          className="group/thread relative h-full w-full overflow-hidden [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem] [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
+          className="group/thread relative h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
           <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
             <Thread.Content
@@ -146,19 +156,39 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                             );
                           case "tool-scoutEvents":
                           case "tool-writeProposal":
+                            if (part === proposal) {
+                              return (
+                                <Shell.Trigger
+                                  key={part.toolCallId}
+                                  ref={openButton}
+                                  className="flex items-center gap-3 self-start rounded-2xl bg-white px-4 py-3 text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 hover:ring-black/20"
+                                >
+                                  <FileText size={18} aria-hidden />
+                                  {proposalOpen
+                                    ? "Hide proposal"
+                                    : "Open proposal"}
+                                  <PanelRightOpen
+                                    size={16}
+                                    aria-hidden
+                                    className="text-stone-500"
+                                  />
+                                </Shell.Trigger>
+                              );
+                            }
                             return (
                               <Fragment key={part.toolCallId}>
                                 <ToolActivity
                                   part={part}
                                   active={busy && message === messages.at(-1)}
                                 />
-                                {part.type === "tool-scoutEvents" && part.output && (
-                                  <EventResults
-                                    searches={part.output.searches}
-                                    selected={selected}
-                                    onToggle={toggleEvent}
-                                  />
-                                )}
+                                {part.type === "tool-scoutEvents" &&
+                                  part.output && (
+                                    <EventResults
+                                      searches={part.output.searches}
+                                      selected={selected}
+                                      onToggle={toggleEvent}
+                                    />
+                                  )}
                               </Fragment>
                             );
                           default:
@@ -213,7 +243,10 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                   aria-label="Message"
                   className="max-h-40 min-w-0 flex-1 overflow-y-auto py-2 leading-6 [&_[data-composer-editor]]:w-full [&_[data-composer-editor]]:outline-none"
                 >
-                  <Composer.Placeholder placeholder="Say something..." className="text-stone-500" />
+                  <Composer.Placeholder
+                    placeholder="Say something..."
+                    className="text-stone-500"
+                  />
                 </Composer.Textarea>
                 <Composer.Actions>
                   <Composer.Submit
@@ -222,7 +255,11 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                     aria-label={busy ? "Stop response" : "Send message"}
                     className="grid size-10 place-items-center rounded-full bg-stone-900 text-white disabled:bg-stone-200 disabled:text-stone-500"
                   >
-                    {busy ? <Square size={14} fill="currentColor" /> : <ArrowUp size={20} />}
+                    {busy ? (
+                      <Square size={14} fill="currentColor" />
+                    ) : (
+                      <ArrowUp size={20} />
+                    )}
                   </Composer.Submit>
                 </Composer.Actions>
               </Composer.Container>
@@ -231,16 +268,32 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
         </Thread.Root>
       </Shell.Viewport>
 
-      {/* Right: the proposal */}
-      {/*<div className="flex min-h-0 flex-col gap-2">
-        <b>Proposal</b>
-        <Textarea
-          className="min-h-0 flex-1 resize-none"
-          value={document}
-          placeholder="The proposal will appear here. You can edit it."
-          onChange={(event) => setDocument(event.target.value)}
-        />
-      </div>*/}
+      {proposal && (
+        <Shell.Sidebar
+          side="right"
+          inert={!proposalOpen}
+          role="complementary"
+          aria-label="Proposal"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") closeProposal();
+          }}
+          className="proposal-sidebar relative flex h-full w-full shrink-0 flex-col bg-inherit text-stone-900"
+        >
+          <Shell.Grip
+            aria-label="Resize proposal"
+            className="absolute inset-y-0 right-full z-10 mr-1 hidden w-3 cursor-col-resize touch-none select-none items-center justify-center after:h-10 after:w-1 after:rounded-full after:bg-stone-400 hover:after:bg-stone-700 focus-visible:after:bg-stone-700 data-[resizing]:after:bg-stone-700 md:flex"
+          />
+          <button
+            type="button"
+            aria-label="Close proposal"
+            onClick={closeProposal}
+            className="absolute right-3 top-4 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+          >
+            <X size={18} aria-hidden />
+          </button>
+          <ProposalEditor draft={draft} open={proposalOpen} />
+        </Shell.Sidebar>
+      )}
     </Shell.Root>
   );
 }

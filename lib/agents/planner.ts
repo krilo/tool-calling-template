@@ -4,7 +4,7 @@ import { z } from "zod";
 import { today } from "../config";
 import { MAX_PROPOSAL_EVENTS, describeEvent, type EventItem, type ScoutPick } from "../events";
 import { runScout } from "./scout";
-import { runWriter, WRITER_SKILL } from "./writer";
+import { runWriter, WRITER_SKILL } from "../proposal/writer";
 
 // THE PLANNER
 // The Planner is the agent Henna talks to. It does not search or write
@@ -50,6 +50,7 @@ export type ProposalDraft = {
   status: "writing" | "done" | "failed";
   skill: string; // the skill the Writer followed
   markdown: string; // the proposal so far
+  caret?: number; // active edit offset in this Markdown snapshot
   error?: string;
 };
 
@@ -154,7 +155,7 @@ export function createPlannerTools({ document, knownEvents, selectedSlugs }: Pla
 
     writeProposal: tool({
       description:
-        "Draft the proposal document, or revise it. The Writer follows the house format and the result replaces the document.",
+        "Draft the proposal document, or revise it. For revisions, specify only the requested changes. The Writer edits those passages in place.",
       inputSchema: z.object({
         slugs: z
           .array(z.string())
@@ -174,7 +175,7 @@ export function createPlannerTools({ document, knownEvents, selectedSlugs }: Pla
         const draft: ProposalDraft = {
           status: "writing",
           skill: WRITER_SKILL,
-          markdown: "",
+          markdown: document,
         };
         // An explicit card selection takes precedence over model guesses.
         const events = (selectedSlugs ?? slugs)
@@ -188,9 +189,9 @@ export function createPlannerTools({ document, knownEvents, selectedSlugs }: Pla
 
         console.log(`[writer] drafting with skill "${WRITER_SKILL}" for ${events.length} events`);
         yield { ...draft };
-        for await (const markdown of runWriter({ events, notes, document, abortSignal, explicitSelection: !!selectedSlugs })) {
-          draft.markdown = markdown;
-          yield { ...draft };
+        for await (const frame of runWriter({ events, notes, document, abortSignal, explicitSelection: !!selectedSlugs })) {
+          draft.markdown = frame.markdown;
+          yield { ...draft, caret: frame.caret };
         }
         console.log(`[writer] done (${draft.markdown.split(/\s+/).length} words)`);
         yield { ...draft, status: "done" } satisfies ProposalDraft;
@@ -202,7 +203,9 @@ export function createPlannerTools({ document, knownEvents, selectedSlugs }: Pla
         value:
           output.status === "failed"
             ? `Failed: ${output.error}`
-            : "The proposal is now in the document. Do not repeat it in the chat.",
+            : output.markdown === document
+              ? "No changes made. Ask which exact passage to change."
+              : "The proposal is now in the document. Do not repeat it in the chat.",
       }),
     }),
   };
