@@ -124,7 +124,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           >
             Search and find AI and Tech Events.
           </h1>
-          <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
+          <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [container-type:inline-size] [overflow-anchor:auto]">
             <Thread.Content
               role="log"
               aria-label="Conversation"
