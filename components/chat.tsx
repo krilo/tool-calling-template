@@ -30,17 +30,28 @@ const chatColumn =
 function ScrollToLatest() {
   const { isAtBottom, scrollToBottom } = useThread();
 
-  if (isAtBottom) return null;
-
   return (
     <button
       type="button"
+      inert={isAtBottom}
       aria-label="Scroll to latest"
       onClick={() => scrollToBottom()}
-      className="absolute bottom-full left-1/2 mb-3 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-white text-stone-600 shadow-md ring-1 ring-black/10 hover:text-app-deep-blue"
+      className="composer-popover absolute bottom-full left-1/2 mb-3 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-white text-stone-600 shadow-md ring-1 ring-black/10 hover:text-app-deep-blue"
     >
       <ArrowDown size={16} aria-hidden />
     </button>
+  );
+}
+
+function SelectionCount({ count }: { count: number }) {
+  // Keep the last count painted while the inert toolbar fades out.
+  const [lastCount, setLastCount] = useState(count);
+  if (count > 0 && count !== lastCount) setLastCount(count);
+
+  return (
+    <span role="status" className="mr-auto text-stone-700">
+      {lastCount} of {MAX_PROPOSAL_EVENTS} selected
+    </span>
   );
 }
 
@@ -218,30 +229,30 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
               className="pointer-events-none absolute inset-x-0 bottom-full h-12 bg-gradient-to-t from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-bottom]/thread:opacity-0"
             />
             <ScrollToLatest />
-            {selected.length > 0 && (
-              <div className="mb-2 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
-                <span role="status" className="mr-auto text-stone-700">
-                  {selected.length} of {MAX_PROPOSAL_EVENTS} selected
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelected([])}
-                  className="py-2 text-stone-600 hover:underline"
-                >
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={submitSelection}
-                  className="app-action rounded-full px-4 py-2 font-medium disabled:bg-stone-200 disabled:text-app-gray"
-                >
-                  Draft proposal
-                </button>
+            <div className="proposal-actions relative z-10">
+              <div className="composer-popover min-h-0" inert={!selected.length}>
+                <div className="mb-3 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
+                  <SelectionCount count={selected.length} />
+                  <button
+                    type="button"
+                    onClick={() => setSelected([])}
+                    className="py-2 text-stone-600 hover:underline"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy && selected.length > 0}
+                    onClick={submitSelection}
+                    className="app-action rounded-full px-4 py-2 font-medium disabled:bg-stone-200 disabled:text-app-gray"
+                  >
+                    Draft proposal
+                  </button>
+                </div>
               </div>
-            )}
+            </div>
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
-              <Composer.Container className="flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5 focus-within:ring-app-deep-blue">
+              <Composer.Container className="relative z-20 flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5 focus-within:ring-app-deep-blue">
                 <Composer.Textarea
                   aria-label="Message"
                   className="max-h-40 min-w-0 flex-1 overflow-y-auto py-2 leading-6 [&_[data-composer-editor]]:w-full [&_[data-composer-editor]]:outline-none"
