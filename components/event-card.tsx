@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ScoutPick } from "@/lib/events";
 import { cn } from "@/lib/utils";
 import { Badge } from "./ui/badge";
@@ -25,6 +26,8 @@ export function EventCard({
   atLimit: boolean;
   onToggle: (event: ScoutPick) => void;
 }) {
+  const [imageType, setImageType] = useState<"og" | "logo" | "none">("og");
+  const cover = `/api/event-cover/${encodeURIComponent(event.slug)}`;
   const location = [event.city, event.country].filter(Boolean).join(", ");
   const tags = new Set(
     [event.type, event.mode, event.price].filter((tag) => tag && tag !== "unknown"),
@@ -32,11 +35,33 @@ export function EventCard({
 
   return (
     <Card
+      data-image-type={imageType}
       className={cn(
         "flex h-full flex-col gap-3 border-stone-200 bg-white p-4 text-stone-900 shadow-sm [overflow-wrap:anywhere]",
         selected && "border-stone-900 ring-1 ring-stone-900",
       )}
     >
+      {imageType !== "none" && (
+        <a
+          href={event.url || event.page}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Visit ${event.title}`}
+          className={imageType === "og"
+            ? "-mx-4 -mt-4 block aspect-[1200/630] overflow-hidden rounded-t-[11px] bg-stone-100"
+            : "block size-12 overflow-hidden rounded-lg"}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- The local endpoint already serves a cached image or an empty response. */}
+          <img
+            key={imageType}
+            src={imageType === "og" ? cover : `${cover}?type=logo`}
+            alt=""
+            loading="lazy"
+            className="size-full object-contain"
+            onError={() => setImageType(imageType === "og" ? "logo" : "none")}
+          />
+        </a>
+      )}
       <div>
         <a
           href={event.url || event.page}

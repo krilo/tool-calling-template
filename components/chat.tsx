@@ -122,7 +122,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             aria-hidden={messages.length > 0}
             className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 aria-hidden:opacity-0 sm:text-3xl"
           >
-            Search and find AI and Tech Events by making a query for topics, locations or just share your initial thoughts.
+            Search and find AI and Tech Events.
           </h1>
           <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
             <Thread.Content
