@@ -34,7 +34,21 @@
     outline: 2px solid #57534e;
   }
 
-  @media (min-width: 48rem) {
+  @container (37rem <= width < 55rem) {
+    .event-carousel:not(:has(.event-track > li:nth-child(3))) {
+      padding-bottom: 0;
+    }
+
+    .event-track:not(:has(> li:nth-child(3))) {
+      scroll-marker-group: none;
+    }
+
+    .event-track > li:last-child::scroll-marker {
+      content: none;
+    }
+  }
+
+  @container (min-width: 55rem) {
     .event-carousel:not(:has(.event-track > li:nth-child(4))) {
       padding-bottom: 0;
     }
