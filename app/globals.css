@@ -75,6 +75,17 @@
   isolation: isolate;
 }
 
+/* Fade scrolling messages into the shader before they reach the composer. */
+.chat-scroll {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black var(--thread-inset-top),
+    black calc(100% - var(--thread-inset-bottom, 0px)),
+    transparent calc(100% - var(--thread-composer-height, 0px))
+  );
+}
+
 /* Let adjacent cards fade into the chat gutters without covering the text. */
 .event-carousel {
   --edge: 1.5rem;
@@ -82,27 +93,14 @@
   margin-inline: calc(-1 * var(--chat-gutter));
 }
 
-.event-carousel::before,
-.event-carousel::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset-block: 0;
-  width: var(--edge);
-  pointer-events: none;
-  background: linear-gradient(to right, theme(colors.stone.100), transparent);
-}
-
-.event-carousel::before {
-  left: 0;
-}
-
-.event-carousel::after {
-  right: 0;
-  transform: scaleX(-1);
-}
-
 .event-track {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--edge),
+    black calc(100% - var(--edge)),
+    transparent
+  );
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 100%;

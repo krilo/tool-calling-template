@@ -1,6 +1,7 @@
 // @/components/chat.tsx
 "use client";
 
+import dynamic from "next/dynamic";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
@@ -23,6 +24,10 @@ import { ToolActivity } from "./tool-activity";
 import type { CopilotMessage } from "@/lib/agents/planner";
 import { MAX_PROPOSAL_EVENTS, type ScoutPick } from "@/lib/events";
 import type { MockMode } from "@/lib/config";
+
+const BackgroundShader = dynamic(() =>
+  import("./background-shader").then((module) => module.BackgroundShader),
+);
 
 const chatColumn =
   "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
@@ -63,6 +68,11 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
     });
 
   const busy = status === "submitted" || status === "streaming";
+  const backgroundPhase = busy
+    ? "thinking"
+    : !error && messages.at(-1)?.role === "assistant"
+      ? "results-ready"
+      : "landing";
   const draft = useProposal(messages, busy);
   const { proposal, document } = draft;
   const [proposalOpen, setProposalOpen] = useState(false);
@@ -116,15 +126,16 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       <Shell.Viewport className="chat-viewport h-full min-w-0 flex-1">
         <Thread.Root
           autoScroll="follow"
-          className="group/thread relative h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
+          className="group/thread relative isolate h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
+          <BackgroundShader phase={backgroundPhase} />
           <h1
             aria-hidden={messages.length > 0}
             className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 aria-hidden:opacity-0 sm:text-3xl"
           >
             Ask for tech and AI events to send people to.
           </h1>
-          <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
+          <Thread.Viewport className="chat-scroll h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
             <Thread.Content
               role="log"
               aria-label="Conversation"
@@ -206,17 +217,9 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             </Thread.Content>
           </Thread.Viewport>
 
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--thread-inset-top)] bg-gradient-to-b from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-top]/thread:opacity-0"
-          />
           <Thread.Composer
-            className={`${chatColumn} absolute inset-x-0 bottom-0 bg-stone-100 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]`}
+            className={`${chatColumn} absolute inset-x-0 bottom-0 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]`}
           >
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-full h-12 bg-gradient-to-t from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-bottom]/thread:opacity-0"
-            />
             <ScrollToLatest />
             {selected.length > 0 && (
               <div className="mb-2 flex flex-wrap items-center gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
