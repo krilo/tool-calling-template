@@ -1,6 +1,7 @@
 // @/components/chat.tsx
 "use client";
 
+import dynamic from "next/dynamic";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
@@ -24,23 +25,38 @@ import type { CopilotMessage } from "@/lib/agents/planner";
 import { MAX_PROPOSAL_EVENTS, type ScoutPick } from "@/lib/events";
 import type { MockMode } from "@/lib/config";
 
+const BackgroundShader = dynamic(() =>
+  import("./background-shader").then((module) => module.BackgroundShader),
+);
+
 const chatColumn =
   "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
 
 function ScrollToLatest() {
   const { isAtBottom, scrollToBottom } = useThread();
 
-  if (isAtBottom) return null;
-
   return (
     <button
       type="button"
+      inert={isAtBottom}
       aria-label="Scroll to latest"
       onClick={() => scrollToBottom()}
-      className="absolute bottom-full left-1/2 mb-3 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-white text-stone-600 shadow-md ring-1 ring-black/10 hover:text-app-deep-blue"
+      className="composer-popover absolute bottom-full left-1/2 mb-3 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-white text-stone-600 shadow-md ring-1 ring-black/10 hover:text-app-deep-blue"
     >
       <ArrowDown size={16} aria-hidden />
     </button>
+  );
+}
+
+function SelectionCount({ count }: { count: number }) {
+  // Keep the last count painted while the inert toolbar fades out.
+  const [lastCount, setLastCount] = useState(count);
+  if (count > 0 && count !== lastCount) setLastCount(count);
+
+  return (
+    <span role="status" className="mr-auto text-stone-700">
+      {lastCount} of {MAX_PROPOSAL_EVENTS} selected
+    </span>
   );
 }
 
@@ -63,6 +79,11 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
     });
 
   const busy = status === "submitted" || status === "streaming";
+  const backgroundPhase = busy
+    ? "thinking"
+    : !error && messages.at(-1)?.role === "assistant"
+      ? "results-ready"
+      : "landing";
   const draft = useProposal(messages, busy);
   const { proposal, document } = draft;
   const [proposalOpen, setProposalOpen] = useState(false);
@@ -116,15 +137,16 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       <Shell.Viewport className="chat-viewport h-full min-w-0 flex-1">
         <Thread.Root
           autoScroll="follow"
-          className="group/thread relative h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
+          className="group/thread relative isolate h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
+          <BackgroundShader phase={backgroundPhase} />
           <h1
             aria-hidden={messages.length > 0}
             className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 aria-hidden:opacity-0 sm:text-3xl"
           >
-            Search and find AI and Tech Events by making a query for topics, locations or just share your initial thoughts.
+            Search and find AI and Tech Events.
           </h1>
-          <Thread.Viewport className="h-full w-full overflow-x-hidden overflow-y-auto [overflow-anchor:auto]">
+          <Thread.Viewport className="chat-scroll h-full w-full overflow-x-hidden overflow-y-auto [container-type:inline-size] [overflow-anchor:auto]">
             <Thread.Content
               role="log"
               aria-label="Conversation"
@@ -206,42 +228,34 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             </Thread.Content>
           </Thread.Viewport>
 
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--thread-inset-top)] bg-gradient-to-b from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-top]/thread:opacity-0"
-          />
           <Thread.Composer
-            className={`${chatColumn} absolute inset-x-0 bottom-0 bg-stone-100 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]`}
+            className={`${chatColumn} absolute inset-x-0 bottom-0 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]`}
           >
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-full h-12 bg-gradient-to-t from-stone-100 to-stone-100/0 motion-safe:transition-opacity group-data-[at-bottom]/thread:opacity-0"
-            />
             <ScrollToLatest />
-            {selected.length > 0 && (
-              <div className="mb-2 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
-                <span role="status" className="mr-auto text-stone-700">
-                  {selected.length} of {MAX_PROPOSAL_EVENTS} selected
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelected([])}
-                  className="py-2 text-stone-600 hover:underline"
-                >
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={submitSelection}
-                  className="app-action rounded-full px-4 py-2 font-medium disabled:bg-stone-200 disabled:text-app-gray"
-                >
-                  Draft proposal
-                </button>
+            <div className="proposal-actions relative z-10">
+              <div className="composer-popover min-h-0" inert={!selected.length}>
+                <div className="mb-3 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
+                  <SelectionCount count={selected.length} />
+                  <button
+                    type="button"
+                    onClick={() => setSelected([])}
+                    className="py-2 text-stone-600 hover:underline"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy && selected.length > 0}
+                    onClick={submitSelection}
+                    className="app-action rounded-full px-4 py-2 font-medium disabled:bg-stone-200 disabled:text-app-gray"
+                  >
+                    Draft proposal
+                  </button>
+                </div>
               </div>
-            )}
+            </div>
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
-              <Composer.Container className="flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5 focus-within:ring-app-deep-blue">
+              <Composer.Container className="relative z-20 flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5 focus-within:ring-app-deep-blue">
                 <Composer.Textarea
                   aria-label="Message"
                   className="max-h-40 min-w-0 flex-1 overflow-y-auto py-2 leading-6 [&_[data-composer-editor]]:w-full [&_[data-composer-editor]]:outline-none"

@@ -26,7 +26,7 @@ export function EventResults({
     <div className="event-carousel">
       <ul aria-label="Suggested events" tabIndex={0} className="event-track">
         {Array.from(events.values(), (event) => (
-          <li key={event.slug} data-page-label={`Show ${event.title}`}>
+          <li key={event.slug} className="aspect-[3/5] w-full" data-page-label={`Show ${event.title}`}>
             <EventCard
               event={event}
               selected={selected.some((item) => item.slug === event.slug)}
