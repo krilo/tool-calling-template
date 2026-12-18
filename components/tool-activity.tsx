@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   Minus,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { CopilotMessage, ScoutRun } from "@/lib/agents/planner";
 
 type ToolPart = Extract<
@@ -18,7 +19,7 @@ type ToolPart = Extract<
 
 type ActivitySummary = {
   label: string;
-  running: boolean;
+  status: "running" | "stopped" | "done" | "failed";
   error?: string;
 };
 
@@ -33,12 +34,12 @@ function getActivitySummary(part: ToolPart, active: boolean): ActivitySummary {
   const draftError = isSearch ? undefined : part.output?.error;
   const error = part.state === "output-error" ? part.errorText : draftError;
 
-  if (error) return { label: `${title} failed`, running: false, error };
+  if (error) return { label: `${title} failed`, status: "failed", error };
 
   if (!part.output) {
     return {
       label: active ? `Starting ${title.toLowerCase()}…` : `${title} stopped`,
-      running: active,
+      status: active ? "running" : "stopped",
     };
   }
 
@@ -47,11 +48,11 @@ function getActivitySummary(part: ToolPart, active: boolean): ActivitySummary {
   if (part.output.status === "writing") {
     return {
       label: active ? "Drafting proposal…" : "Proposal stopped",
-      running: active,
+      status: active ? "running" : "stopped",
     };
   }
 
-  return { label: "Proposal ready", running: false };
+  return { label: "Proposal ready", status: "done" };
 }
 
 function getSearchSummary(
@@ -62,7 +63,7 @@ function getSearchSummary(
   const running = finished < searches.length;
 
   if (running && !active) {
-    return { label: "Event search stopped", running: false };
+    return { label: "Event search stopped", status: "stopped" };
   }
 
   const failed = searches.filter((run) => run.status === "failed").length;
@@ -72,7 +73,7 @@ function getSearchSummary(
 
   return {
     label: failed ? `${progress} · ${failed} failed` : progress,
-    running,
+    status: running ? "running" : "done",
   };
 }
 
@@ -83,7 +84,8 @@ export function ToolActivity({
   part: ToolPart;
   active: boolean;
 }) {
-  const { label, running, error } = getActivitySummary(part, active);
+  const { label, status, error } = getActivitySummary(part, active);
+  const running = status === "running";
 
   return (
     <Reasoning.Root
@@ -91,7 +93,7 @@ export function ToolActivity({
       defaultOpen={false}
       className="text-sm text-stone-600 [overflow-wrap:anywhere]"
     >
-      <ActivityLabel label={label} />
+      <ActivityLabel label={label} status={status} />
       <Reasoning.Content className={panelClass}>
         {error && <p role="alert">{error}</p>}
         {part.type === "tool-scoutEvents" && part.output && (
@@ -111,15 +113,103 @@ export function ToolActivity({
   );
 }
 
-function ActivityLabel({ label }: { label: string }) {
+function AnimatedLabel({ label, suffix = "" }: { label: string; suffix?: string }) {
+  const [{ current, previous }, setLabels] = useState<{
+    current: string;
+    previous?: string;
+  }>({ current: label });
+
+  if (label !== current) {
+    setLabels({ current: label, previous: current });
+  }
+
+  const lastIndex = Math.max(previous?.length ?? 0, current.length + suffix.length) - 1;
+
+  return (
+    <span className="relative block overflow-hidden">
+      <span className="sr-only">{label + suffix}</span>
+      {[previous, current].map((text) => {
+        if (!text) return null;
+        const exiting = text === previous;
+        const letters = Array.from(exiting ? text : text + suffix);
+        const animation = exiting
+          ? "animate-out fade-out slide-out-to-top-[10px]"
+          : "animate-in fade-in slide-in-from-bottom-[10px]";
+
+        return (
+          <span
+            key={text}
+            aria-hidden
+            className={
+              exiting
+                ? "absolute inset-0 truncate motion-reduce:hidden"
+                : "block truncate"
+            }
+          >
+            {letters.map((letter, index) => (
+              <span
+                key={index}
+                className={`inline-block whitespace-pre ${
+                  previous
+                    ? `${animation} duration-150 ease-out fill-mode-both motion-reduce:animate-none`
+                    : ""
+                }`}
+                style={{ animationDelay: `${index * 8}ms` }}
+                onAnimationEnd={
+                  previous && index === lastIndex
+                    ? () => setLabels({ current })
+                    : undefined
+                }
+              >
+                {letter}
+              </span>
+            ))}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+const activityIcons = {
+  running: LoaderCircle,
+  stopped: Minus,
+  done: Check,
+  failed: CircleAlert,
+};
+
+function ActivityLabel({ label, status }: ActivitySummary) {
   const { duration, isStreaming } = useReasoning();
+  const Icon = activityIcons[status];
+  const [delayedLabel, setDelayedLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isStreaming) return;
+
+    let timer = window.setTimeout(() => {
+      setDelayedLabel(label);
+      timer = window.setTimeout(() => setDelayedLabel(null), 2_000);
+    }, 8_000);
+
+    return () => {
+      window.clearTimeout(timer);
+      setDelayedLabel(null);
+    };
+  }, [isStreaming, label]);
+
   return (
     <Reasoning.Trigger className={triggerClass}>
-      {isStreaming && (
-        <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
-      )}
-      {label}
-      {!isStreaming && duration !== undefined && <span>· {duration}s</span>}
+      <Icon
+        aria-hidden
+        size={16}
+        className={isStreaming ? "shrink-0 motion-safe:animate-spin" : "shrink-0"}
+      />
+      <span className="min-w-0 flex-1">
+        <AnimatedLabel
+          label={isStreaming && delayedLabel === label ? "It is taking a moment" : label}
+          suffix={!isStreaming && duration !== undefined ? ` · ${duration}s` : ""}
+        />
+      </span>
       <ChevronDown
         aria-hidden
         className="size-4 shrink-0 transition-transform"
@@ -164,7 +254,9 @@ function SearchStep({ run, active }: { run: ScoutRun; active: boolean }) {
           />
         </Steps.Icon>
         <Steps.Label className="flex-1">{run.label}</Steps.Label>
-        <span className="text-xs">{label}</span>
+        <span className="w-20 shrink-0 text-right text-xs">
+          <AnimatedLabel label={label} />
+        </span>
         <ChevronDown
           aria-hidden
           className="size-4 shrink-0 transition-transform"
