@@ -42,7 +42,7 @@ function Formatting({ editor }: { editor: Editor }) {
 }
 
 export function ProposalEditor({ draft, open }: Props) {
-  const [source, setSource] = useState(false);
+  const [source /*, setSource */] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor>();
   const rendered = useRef("");
@@ -111,16 +111,18 @@ export function ProposalEditor({ draft, open }: Props) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  /* Visual/Markdown switching is temporarily disabled.
   function switchMode(next: boolean) {
     if (source === next || !editor) return;
     cursor.current = position(editor.state.doc, text, editor.state.selection.head, true);
     setSource(next);
   }
+  */
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-5 pr-14 pt-4">
-        <div role="tablist" aria-label="Proposal view" className="flex rounded-xl bg-stone-200/80 p-1">
+        {/* <div role="tablist" aria-label="Proposal view" className="flex rounded-xl bg-stone-200/80 p-1">
           {["Visual", "Markdown"].map((label, index) => (
             <button
               key={label}
@@ -140,7 +142,7 @@ export function ProposalEditor({ draft, open }: Props) {
               {label}
             </button>
           ))}
-        </div>
+        </div> */}
         {!source && editor && !editor.isDestroyed && <Formatting editor={editor} />}
       </div>
       {caret !== null && (
@@ -160,8 +162,8 @@ export function ProposalEditor({ draft, open }: Props) {
         </div>
       )}
       <div ref={host} onCompositionEnd={() => setComposition((n) => n + 1)}
-        id="proposal-panel" role="tabpanel" aria-label={source ? "Markdown" : "Visual"}
-        className="min-h-0 flex-1 overflow-y-auto px-5 pb-12 pt-7" />
+        id="proposal-panel" role="region" aria-label={source ? "Markdown" : "Visual"}
+        className="min-h-0 flex-1 overflow-y-auto px-7 pb-12 pt-7" />
       <div className="shrink-0 px-5 pt-3 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]">
         <button
           type="button"

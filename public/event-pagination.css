@@ -14,7 +14,8 @@
     justify-content: center;
     position: absolute;
     inset-inline: var(--edge);
-    bottom: 0;
+    /* Center the 1.5rem hit area between the cards and the next chat item. */
+    bottom: -0.5rem;
   }
 
   .event-track > li::scroll-marker {
