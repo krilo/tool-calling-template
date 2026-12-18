@@ -7,6 +7,7 @@ import { DefaultChatTransport } from "ai";
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpRight,
   FileText,
   PanelRightOpen,
   Square,
@@ -87,11 +88,11 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
   const draft = useProposal(messages, busy);
   const { proposal, document } = draft;
   const [proposalOpen, setProposalOpen] = useState(false);
-  const openButton = useRef<HTMLButtonElement>(null);
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
 
   function closeProposal() {
     setProposalOpen(false);
-    requestAnimationFrame(() => openButton.current?.focus());
+    sidebarToggle.current?.focus();
   }
 
   const [selected, setSelected] = useState<ScoutPick[]>([]);
@@ -185,17 +186,20 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                               return (
                                 <Shell.Trigger
                                   key={part.toolCallId}
-                                  ref={openButton}
-                                  className="flex items-center gap-3 self-start rounded-2xl bg-white px-4 py-3 text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 hover:ring-app-deep-blue"
+                                  className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 transition-colors hover:bg-stone-200 focus-visible:bg-stone-200"
                                 >
-                                  <FileText size={18} aria-hidden className="text-app-deep-blue" />
+                                  <FileText
+                                    size={18}
+                                    aria-hidden
+                                    className="shrink-0 text-app-deep-blue"
+                                  />
                                   {proposalOpen
                                     ? "Hide proposal"
                                     : "Open proposal"}
-                                  <PanelRightOpen
-                                    size={16}
+                                  <ArrowUpRight
+                                    size={18}
                                     aria-hidden
-                                    className="text-app-gray"
+                                    className="ml-auto shrink-0"
                                   />
                                 </Shell.Trigger>
                               );
@@ -287,7 +291,27 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
         </Thread.Root>
       </Shell.Viewport>
 
-      {proposal && (
+      {messages.length > 0 && (
+        <button
+          ref={sidebarToggle}
+          type="button"
+          aria-label={proposalOpen ? "Close proposal" : "Open sidebar"}
+          aria-expanded={proposalOpen}
+          onClick={() => setProposalOpen(!proposalOpen)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && proposalOpen) closeProposal();
+          }}
+          className="sidebar-toggle absolute right-3 top-4 z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+        >
+          {proposalOpen ? (
+            <X size={18} aria-hidden />
+          ) : (
+            <PanelRightOpen size={18} aria-hidden className="opacity-60" />
+          )}
+        </button>
+      )}
+
+      {messages.length > 0 && (
         <Shell.Sidebar
           side="right"
           inert={!proposalOpen}
@@ -302,14 +326,6 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             aria-label="Resize proposal"
             className="absolute inset-y-0 right-full z-10 mr-1 hidden w-3 cursor-col-resize touch-none select-none items-center justify-center after:h-10 after:w-1 after:rounded-full after:bg-stone-400 hover:after:bg-stone-700 focus-visible:after:bg-stone-700 data-[resizing]:after:bg-stone-700 md:flex"
           />
-          <button
-            type="button"
-            aria-label="Close proposal"
-            onClick={closeProposal}
-            className="absolute right-3 top-4 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
-          >
-            <X size={18} aria-hidden />
-          </button>
           <ProposalEditor draft={draft} open={proposalOpen} />
         </Shell.Sidebar>
       )}

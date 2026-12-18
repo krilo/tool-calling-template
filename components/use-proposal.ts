@@ -24,8 +24,7 @@ export function useProposal(messages: CopilotMessage[], busy: boolean) {
     });
   }, [setDraft]);
 
-  // Only a completed first draft unlocks the editor. Later runs can be
-  // observed live, even when the sidebar is closed.
+  // Apply the first generated draft when complete, then stream later revisions.
   if (proposal?.output && proposal.toolCallId !== completed) {
     setCompleted(proposal.toolCallId);
     setDraft(updateProposal(draft, proposal.output.markdown));
