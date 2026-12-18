@@ -32,6 +32,24 @@ const BackgroundShader = dynamic(() =>
   import("./background-shader").then((module) => module.BackgroundShader),
 );
 
+const introTitle = "Search and find Tech & AI Events";
+const introLetters = Array.from(introTitle.matchAll(/\S+/g), (match) => (
+  <Fragment key={match.index}>
+    {match.index > 0 && " "}
+    <span className="inline-block">
+      {Array.from(match[0], (letter, i) => (
+        <span
+          key={i}
+          className="chat-title-letter inline-block"
+          style={{ transitionDelay: `calc(var(--intro-delay) + ${(match.index + i) * 8}ms)` }}
+        >
+          {letter}
+        </span>
+      ))}
+    </span>
+  </Fragment>
+));
+
 const chatColumn =
   "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
 
@@ -192,9 +210,10 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
         >
           <h1
             aria-hidden={messages.length > 0}
-            className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 aria-hidden:opacity-0 sm:text-3xl"
+            className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 sm:text-3xl"
           >
-            Search and find AI and Tech Events.
+            <span className="sr-only">{introTitle}</span>
+            <span aria-hidden>{introLetters}</span>
           </h1>
           <Thread.Viewport className="chat-scroll h-full w-full overflow-x-hidden overflow-y-auto [container-type:inline-size] [overflow-anchor:auto]">
             <Thread.Content
