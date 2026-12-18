@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ScoutPick } from "@/lib/events";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight, Check, Plus } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Card } from "./ui/card";
 
 function eventDates({ start, end, allDay, timezone }: ScoutPick) {
@@ -11,7 +11,7 @@ function eventDates({ start, end, allDay, timezone }: ScoutPick) {
     timeZone: allDay ? "UTC" : timezone || "UTC",
   });
   return end
-    ? dates.formatRange(new Date(start), new Date(end))
+    ? dates.formatRange(new Date(start), new Date(end)).replace(/\s*–\s*/g, " – ")
     : dates.format(new Date(start));
 }
 
@@ -20,19 +20,17 @@ export function EventCard({
   selected,
   atLimit,
   onToggle,
+  initialImageType = "logo",
 }: {
   event: ScoutPick;
   selected: boolean;
   atLimit: boolean;
   onToggle: (event: ScoutPick) => void;
+  initialImageType?: "og" | "logo" | "none";
 }) {
-  const [imageType, setImageType] = useState<"og" | "logo" | "none">("og");
+  const [imageType, setImageType] = useState(initialImageType);
   const cover = `/api/event-cover/${encodeURIComponent(event.slug)}`;
   const location = [event.city, event.country].filter(Boolean).join(", ");
-  const tags = new Set(
-    [event.type, event.mode, event.price].filter((tag) => tag && tag !== "unknown"),
-  );
-
   const artwork = imageType === "og" ? cover : `${cover}?type=logo`;
   const href = event.url || event.page;
   // dev.events generates text banners with the event title near the edges.
@@ -41,10 +39,7 @@ export function EventCard({
   return (
     <Card
       data-image-type={imageType}
-      className={cn(
-        "relative isolate flex h-full flex-col overflow-hidden rounded-3xl border-0 bg-slate-700 text-white shadow-sm [overflow-wrap:anywhere]",
-        selected && "ring-2 ring-stone-900 ring-offset-2 ring-offset-stone-100",
-      )}
+      className="relative isolate flex h-full flex-col overflow-hidden rounded-[8px] border-0 bg-slate-700 text-white shadow-sm [overflow-wrap:anywhere]"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         {imageType !== "none" && (
@@ -53,56 +48,62 @@ export function EventCard({
         )}
         <div className="event-frost" />
       </div>
-      {imageType !== "none" && (
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={`Visit ${event.title}`}
-          className="flex h-[clamp(34%,100%_-_18rem,46%)] shrink-0 items-center justify-center focus-visible:outline-offset-[-4px]"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- The local endpoint serves a cover or redirects to a logo. */}
-          <img
-            key={imageType}
-            src={artwork}
-            alt=""
-            loading="lazy"
-            className={
-              imageType === "og"
-                ? cn("event-hero", textBanner ? "bg-black object-contain" : "object-cover")
-                : "size-16 rounded-2xl object-contain shadow-lg ring-1 ring-white/20"
-            }
-            onError={() => setImageType(imageType === "og" ? "logo" : "none")}
-          />
-          {imageType === "og" && <span aria-hidden className="event-mist" />}
-        </a>
-      )}
-      <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4 [scrollbar-width:thin]">
-        <div>
+      <div className="h-[clamp(24%,100%_-_20.25rem,46%)] shrink-0">
+        {imageType !== "none" && (
           <a
             href={href}
             target="_blank"
             rel="noreferrer"
-            className="flex items-start justify-between gap-2 rounded-sm text-xl font-medium leading-tight tracking-tight underline-offset-4 hover:underline"
+            aria-label={`Visit ${event.title}`}
+            className="flex h-full items-center justify-center focus-visible:outline-offset-[-4px]"
           >
-            {event.title}
-            <ArrowUpRight aria-hidden className="mt-0.5 size-5 shrink-0" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- The local endpoint serves a cover or redirects to a logo. */}
+            <img
+              key={imageType}
+              src={artwork}
+              alt=""
+              loading="lazy"
+              className={
+                imageType === "og"
+                  ? cn("event-hero", textBanner ? "bg-black object-contain" : "object-cover")
+                  : "size-16 rounded-[8px] object-contain shadow-lg"
+              }
+              onError={() => setImageType(imageType === "og" ? "logo" : "none")}
+            />
+            {imageType === "og" && <span aria-hidden className="event-mist" />}
           </a>
-          <p className="mt-1 text-sm text-white/85">
-            {eventDates(event)}
-            {location && event.mode !== "online" && ` · ${location}`}
-          </p>
-        </div>
-        <p className="text-[0.9375rem] leading-6 text-white/90">{event.why}</p>
-        <div className="mt-auto flex flex-wrap gap-1.5">
-          {Array.from(tags, (tag) => (
-            <span key={tag} className="rounded-full bg-white/15 px-2 py-1 text-xs">
-              {tag[0].toUpperCase() + tag.slice(1).replaceAll("_", " ")}
-            </span>
-          ))}
-        </div>
+        )}
       </div>
-      <label className="mx-5 mb-5 flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white/15 text-sm font-medium ring-1 ring-inset ring-white/20 transition-colors hover:bg-white/25 has-[:checked]:bg-white has-[:checked]:text-stone-900 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-offset-2">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 py-4 [scrollbar-width:thin]">
+        <h3 className="mt-auto line-clamp-2 shrink-0 text-xl font-medium leading-tight tracking-tight">
+          {event.title}
+        </h3>
+        <p className="text-sm text-white/85">
+          {eventDates(event)}
+          {location && event.mode !== "online" && ` · ${location}`}
+        </p>
+        <p className="line-clamp-4 shrink-0 text-[0.9375rem] leading-6 text-white/90">
+          {event.why}
+        </p>
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`Event website for ${event.title}`}
+          className="inline-flex items-center gap-1 self-start text-sm underline-offset-4 hover:underline"
+        >
+          Event website
+          <ArrowUpRight aria-hidden size={16} />
+        </a>
+      </div>
+      <label
+        className={cn(
+          "mx-5 mb-5 flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-white has-[:focus-visible]:outline has-[:focus-visible]:outline-offset-2",
+          selected
+            ? "bg-[#00C454] text-white"
+            : "bg-white text-stone-400 hover:has-[:enabled]:text-black",
+        )}
+      >
         <input
           type="checkbox"
           aria-label={`Select ${event.title}`}
@@ -111,7 +112,6 @@ export function EventCard({
           onChange={() => onToggle(event)}
           className="sr-only"
         />
-        {selected ? <Check aria-hidden size={16} /> : <Plus aria-hidden size={16} />}
         {selected ? "Selected" : "Select"}
       </label>
     </Card>

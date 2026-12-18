@@ -26,29 +26,44 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    vec2 p = (vUv - 0.5) * vec2(sqrt(aspect), inversesqrt(aspect));
+    vec2 span = vec2(sqrt(aspect), inversesqrt(aspect));
+    vec2 p = (vUv - 0.5) * span;
     float t = time;
-    vec2 drift = vec2(sin(t), cos(t * 0.71)) * (0.055 + 0.035 * thinking);
+    float landing = 1.0 - thinking - ready;
+    float driftRadius = 0.055 + 0.035 * landing + 0.075 * thinking;
+    vec2 drift = vec2(sin(t), cos(t * 0.71)) * driftRadius;
     p += 0.032 * sin(p.yx * 5.0 + vec2(t * 0.63, -t * 0.84));
 
-    vec3 sky = mix(vec3(0.69, 0.83, 0.92), vec3(0.87, 0.92, 0.95), 1.0 - vUv.y);
-    sky = mix(sky, vec3(0.76, 0.77, 0.97), thinking * 0.6);
-    sky = mix(sky, vec3(0.85, 0.94, 0.92), ready * 0.75);
+    float base = mix(0.97, 0.89, vUv.y);
+    base = mix(base, 0.80, thinking * 0.6);
+    base = mix(base, 0.95, ready * 0.75);
 
     vec2 center = drift + vec2(0.0, -0.10 - 0.26 * ready + 0.08 * thinking);
-    float pulse = 1.0 + thinking * 0.09 * sin(t * 3.0);
-    float rose = bloom(p, center + vec2(0.14, 0.09) - drift.yx, 0.39 * pulse);
-    float sun = bloom(p, center + vec2(-0.15, 0.04 * sin(t * 1.3)), 0.31 * pulse);
-    float coral = bloom(p, center + vec2(0.09, -0.03) + drift.yx, 0.26 * pulse);
+    float pulse = 1.0 + thinking * 0.14 * sin(t * 2.6);
+    vec2 orbit = thinking * vec2(0.14 * cos(t * 1.6), 0.12 * sin(t * 1.9));
+    float slate = bloom(p, center + vec2(0.14, 0.09) - drift.yx - orbit, 0.39 * pulse);
+    vec2 light = vec2(-0.15, 0.04 * sin(t * 1.3)) + orbit.yx;
+    float mist = bloom(p, center + light, 0.31 * pulse);
+    float shadowBloom = bloom(p, center + vec2(0.09, -0.03) + drift.yx + orbit, 0.26 * pulse);
 
-    vec3 color = mix(sky, vec3(0.98, 0.66, 0.79), rose * 0.85);
-    color = mix(color, vec3(1.0, 0.78, 0.31), sun * 0.95);
-    color = mix(color, vec3(1.0, 0.46, 0.24), coral * 0.86);
-    color = mix(color, vec3(0.99, 0.98, 0.96), 0.23 + 0.22 * thinking + 0.52 * ready);
+    // Anchor the outer blooms to the viewport so they stay visible on narrow screens.
+    float travel = 0.045 + 0.05 * landing + 0.075 * thinking;
+    vec2 northwest = span * vec2(-0.29, 0.24) + travel * vec2(cos(t), sin(1.3 * t));
+    vec2 southwest = span * vec2(-0.22, -0.27) + travel * vec2(sin(1.4 * t), cos(t));
+    vec2 southeast = span * vec2(0.31, -0.22) + travel * vec2(cos(1.2 * t), -sin(t));
+    float strength = 0.54 + 0.36 * thinking;
+
+    vec3 shade = mix(vec3(base), vec3(0.81 - 0.10 * thinking), slate * 0.85);
+    shade = mix(shade, vec3(0.995), mist * 0.95);
+    shade = mix(shade, vec3(0.82 - 0.08 * thinking), shadowBloom * 0.86);
+    shade = mix(shade, vec3(0.67, 0.77, 0.85), strength * bloom(p, northwest, 0.33));
+    shade = mix(shade, vec3(0.76, 0.68, 0.89), strength * bloom(p, southwest, 0.29));
+    shade = mix(shade, vec3(0.65, 0.73, 0.79), strength * bloom(p, southeast, 0.25));
+    shade = mix(shade, vec3(0.98), 0.23 + 0.66 * ready);
 
     // Fixed grain breaks up banding without shimmering as the colors move.
     float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
-    gl_FragColor = vec4(color + (grain - 0.5) * 0.018, 1.0);
+    gl_FragColor = vec4(shade + (grain - 0.5) * 0.018, 1.0);
   }
 `;
 
@@ -99,18 +114,22 @@ export function BackgroundShader({ phase }: { phase: Phase }) {
     function draw(now: number, immediate = false) {
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
-      const blend = immediate ? 1 : 1 - Math.exp(-dt * 2.4);
+      const rate = target.current === "thinking" ? 5 : 2.4;
+      const blend = immediate ? 1 : 1 - Math.exp(-dt * rate);
       const { thinking, ready, time } = uniforms;
       thinking.value +=
         (Number(target.current === "thinking") - thinking.value) * blend;
       ready.value +=
         (Number(target.current === "results-ready") - ready.value) * blend;
-      if (!reduced.matches) time.value += dt * (0.11 + 0.26 * thinking.value);
+      if (!reduced.matches) {
+        const landing = 1 - thinking.value - ready.value;
+        time.value += dt * (0.11 + 0.22 * landing + 0.72 * thinking.value);
+      }
       renderer.render(scene, camera);
     }
 
     function animate(now: number) {
-      if (now - last >= 1000 / 24) draw(now);
+      if (uniforms.thinking.value > 0.1 || now - last >= 1000 / 24) draw(now);
       frame = requestAnimationFrame(animate);
     }
 
@@ -157,7 +176,7 @@ export function BackgroundShader({ phase }: { phase: Phase }) {
       className="pointer-events-none absolute inset-0 -z-10 h-full w-full"
       style={{
         background:
-          "radial-gradient(ellipse at 50% 60%, #ffcfac, #e6dbe2 35%, #cce3f2 75%)",
+          "radial-gradient(ellipse at 50% 60%, #d2d2d2, #e6e6e6 35%, #f5f5f5 75%)",
       }}
     />
   );

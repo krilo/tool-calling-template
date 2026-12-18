@@ -7,12 +7,15 @@ import { DefaultChatTransport } from "ai";
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpRight,
   FileText,
   PanelRightOpen,
   Square,
   X,
 } from "lucide-react";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
@@ -29,8 +32,53 @@ const BackgroundShader = dynamic(() =>
   import("./background-shader").then((module) => module.BackgroundShader),
 );
 
+const introTitle = "Search and find Tech & AI Events";
+const introLetters = Array.from(introTitle.matchAll(/\S+/g), (match) => (
+  <Fragment key={match.index}>
+    {match.index > 0 && " "}
+    <span className="inline-block">
+      {Array.from(match[0], (letter, i) => (
+        <span
+          key={i}
+          className="chat-title-letter inline-block"
+          style={{ transitionDelay: `calc(var(--intro-delay) + ${(match.index + i) * 8}ms)` }}
+        >
+          {letter}
+        </span>
+      ))}
+    </span>
+  </Fragment>
+));
+
 const chatColumn =
   "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
+
+function useChatViewport() {
+  const shell = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const root = shell.current;
+    if (!viewport || !root) return;
+
+    // iOS can pan the viewport as well as shrink it when the keyboard opens.
+    // Pan the full shell (including the shader), but shrink only its panels.
+    const sync = () => {
+      if (viewport.scale !== 1) return;
+      root.style.top = `${viewport.offsetTop}px`;
+      root.style.setProperty("--chat-height", `${viewport.height}px`);
+    };
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+    };
+  }, []);
+
+  return shell;
+}
 
 function ScrollToLatest() {
   const { isAtBottom, scrollToBottom } = useThread();
@@ -71,12 +119,27 @@ function groupTurns(messages: CopilotMessage[]) {
 }
 
 export function Chat({ mockMode }: { mockMode: MockMode }) {
+  const shell = useChatViewport();
   // useChat keeps the conversation and streams the answers in.
   // CopilotMessage makes every part of a message fully typed.
-  const { messages, sendMessage, status, stop, error } =
-    useChat<CopilotMessage>({
-      transport: new DefaultChatTransport({ api: "/api/chat" }),
-    });
+  const {
+    messages,
+    sendMessage,
+    status,
+    stop,
+    error,
+    experimental_queuedMessages: queue,
+    experimental_removeQueuedMessage: removeQueued,
+  } = useChat<CopilotMessage>({
+    transport: new DefaultChatTransport({ api: "/api/chat" }),
+    // Cards are selectable while the search summary is still streaming.
+    experimental_queue: true,
+    onFinish({ isAbort, isError, finishReason }) {
+      if (isAbort || isError || finishReason === "interrupted") {
+        for (const message of queue) removeQueued(message.id);
+      }
+    },
+  });
 
   const busy = status === "submitted" || status === "streaming";
   const backgroundPhase = busy
@@ -87,14 +150,18 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
   const draft = useProposal(messages, busy);
   const { proposal, document } = draft;
   const [proposalOpen, setProposalOpen] = useState(false);
-  const openButton = useRef<HTMLButtonElement>(null);
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
 
   function closeProposal() {
     setProposalOpen(false);
-    requestAnimationFrame(() => openButton.current?.focus());
+    sidebarToggle.current?.focus();
   }
 
   const [selected, setSelected] = useState<ScoutPick[]>([]);
+  const queuedDraft = queue[0];
+  const writing = busy && messages.at(-1)?.parts.some(
+    (part) => part.type === "tool-writeProposal",
+  );
 
   function toggleEvent(event: ScoutPick) {
     setSelected((current) => {
@@ -108,7 +175,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
   }
 
   function submitSelection() {
-    if (busy || !selected.length) return;
+    if (writing || queuedDraft || !selected.length) return;
     const text = [
       "Please draft a proposal for these events.",
       ...selected.map(
@@ -129,33 +196,35 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
 
   return (
     <Shell.Root
+      ref={shell}
       open={proposalOpen}
       onOpenChange={setProposalOpen}
       data-mock-mode={mockMode || undefined}
-      className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
+      className="group/shell fixed inset-x-0 top-0 flex h-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
     >
-      <Shell.Viewport className="chat-viewport h-full min-w-0 flex-1">
+      <Shell.Viewport className="chat-viewport relative isolate h-full min-w-0 flex-1">
+        <BackgroundShader phase={backgroundPhase} />
         <Thread.Root
           autoScroll="follow"
-          className="group/thread relative isolate h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
+          className="group/thread chat-panel relative isolate w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
-          <BackgroundShader phase={backgroundPhase} />
           <h1
             aria-hidden={messages.length > 0}
-            className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 aria-hidden:opacity-0 sm:text-3xl"
+            className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 sm:text-3xl"
           >
-            Search and find AI and Tech Events.
+            <span className="sr-only">{introTitle}</span>
+            <span aria-hidden>{introLetters}</span>
           </h1>
           <Thread.Viewport className="chat-scroll h-full w-full overflow-x-hidden overflow-y-auto [container-type:inline-size] [overflow-anchor:auto]">
             <Thread.Content
               role="log"
               aria-label="Conversation"
-              className={`${chatColumn} flex min-h-full flex-col gap-6 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
+              className={`${chatColumn} chat-stack min-h-full pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
             >
               {groupTurns(messages).map((turn) => (
                 <Message.Turn
                   key={turn[0].id}
-                  className="flex flex-col gap-6 last:min-h-[var(--thread-turn-min-height)]"
+                  className="chat-stack last:min-h-[var(--thread-turn-min-height)]"
                 >
                   {turn.map((message) => (
                     <Message.Root
@@ -165,13 +234,19 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       className={
                         message.role === "user"
                           ? "max-w-[75%] self-end rounded-3xl bg-stone-200 px-4 py-2"
-                          : "flex w-full flex-col gap-3"
+                          : "chat-stack w-full empty:hidden"
                       }
                     >
                       {message.parts.map((part, index) => {
                         switch (part.type) {
                           case "text":
-                            return (
+                            return message.role === "assistant" ? (
+                              <div key={index} className="chat-stack chat-markdown empty:hidden">
+                                <Markdown remarkPlugins={[remarkGfm]} skipHtml>
+                                  {part.text}
+                                </Markdown>
+                              </div>
+                            ) : (
                               <Message.Text
                                 key={index}
                                 className="whitespace-pre-wrap [overflow-wrap:anywhere]"
@@ -185,17 +260,20 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                               return (
                                 <Shell.Trigger
                                   key={part.toolCallId}
-                                  ref={openButton}
-                                  className="flex items-center gap-3 self-start rounded-2xl bg-white px-4 py-3 text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 hover:ring-app-deep-blue"
+                                  className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 transition-colors hover:bg-stone-200 focus-visible:bg-stone-200"
                                 >
-                                  <FileText size={18} aria-hidden className="text-app-deep-blue" />
+                                  <FileText
+                                    size={18}
+                                    aria-hidden
+                                    className="shrink-0 text-app-deep-blue"
+                                  />
                                   {proposalOpen
                                     ? "Hide proposal"
                                     : "Open proposal"}
-                                  <PanelRightOpen
-                                    size={16}
+                                  <ArrowUpRight
+                                    size={18}
                                     aria-hidden
-                                    className="text-app-gray"
+                                    className="ml-auto shrink-0"
                                   />
                                 </Shell.Trigger>
                               );
@@ -233,24 +311,41 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           >
             <ScrollToLatest />
             <div className="proposal-actions relative z-10">
-              <div className="composer-popover min-h-0" inert={!selected.length}>
+              <div className="composer-popover min-h-0" inert={!selected.length && !queuedDraft}>
                 <div className="mb-3 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
-                  <SelectionCount count={selected.length} />
-                  <button
-                    type="button"
-                    onClick={() => setSelected([])}
-                    className="py-2 text-stone-600 hover:underline"
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy && selected.length > 0}
-                    onClick={submitSelection}
-                    className="app-action rounded-full px-4 py-2 font-medium disabled:bg-stone-200 disabled:text-app-gray"
-                  >
-                    Draft proposal
-                  </button>
+                  {queuedDraft ? (
+                    <>
+                      <span role="status" className="mr-auto">
+                        Draft queued until this reply finishes
+                      </span>
+                      <button
+                        type="button"
+                        className="px-4 py-2 hover:underline"
+                        onClick={() => removeQueued(queuedDraft.id)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <SelectionCount count={selected.length} />
+                      <button
+                        type="button"
+                        onClick={() => setSelected([])}
+                        className="py-2 text-stone-600 hover:underline"
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        disabled={writing}
+                        onClick={submitSelection}
+                        className="rounded-full bg-stone-900 px-4 py-2 font-medium text-white hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-600"
+                      >
+                        Draft proposal
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -270,8 +365,8 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                     isGenerating={busy}
                     onStop={stop}
                     aria-label={busy ? "Stop response" : "Send message"}
-                    className={`grid size-10 place-items-center rounded-full disabled:bg-stone-200 disabled:text-app-gray ${
-                      busy ? "bg-app-orange text-stone-950" : "app-action"
+                    className={`grid size-10 place-items-center rounded-full text-stone-950 ${
+                      busy ? "bg-app-orange" : "composer-send bg-transparent"
                     }`}
                   >
                     {busy ? (
@@ -287,7 +382,27 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
         </Thread.Root>
       </Shell.Viewport>
 
-      {proposal && (
+      {messages.length > 0 && (
+        <button
+          ref={sidebarToggle}
+          type="button"
+          aria-label={proposalOpen ? "Close proposal" : "Open sidebar"}
+          aria-expanded={proposalOpen}
+          onClick={() => setProposalOpen(!proposalOpen)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && proposalOpen) closeProposal();
+          }}
+          className="sidebar-toggle absolute right-3 top-4 z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+        >
+          {proposalOpen ? (
+            <X size={18} aria-hidden />
+          ) : (
+            <PanelRightOpen size={18} aria-hidden className="opacity-60" />
+          )}
+        </button>
+      )}
+
+      {messages.length > 0 && (
         <Shell.Sidebar
           side="right"
           inert={!proposalOpen}
@@ -296,20 +411,12 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           onKeyDown={(event) => {
             if (event.key === "Escape") closeProposal();
           }}
-          className="proposal-sidebar relative flex h-full w-full shrink-0 flex-col bg-inherit text-stone-900"
+          className="chat-panel proposal-sidebar relative flex w-full shrink-0 flex-col bg-inherit text-stone-900"
         >
           <Shell.Grip
             aria-label="Resize proposal"
             className="absolute inset-y-0 right-full z-10 mr-1 hidden w-3 cursor-col-resize touch-none select-none items-center justify-center after:h-10 after:w-1 after:rounded-full after:bg-stone-400 hover:after:bg-stone-700 focus-visible:after:bg-stone-700 data-[resizing]:after:bg-stone-700 md:flex"
           />
-          <button
-            type="button"
-            aria-label="Close proposal"
-            onClick={closeProposal}
-            className="absolute right-3 top-4 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
-          >
-            <X size={18} aria-hidden />
-          </button>
           <ProposalEditor draft={draft} open={proposalOpen} />
         </Shell.Sidebar>
       )}
