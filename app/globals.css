@@ -76,7 +76,6 @@
 }
 
 .chat-panel {
-  top: var(--chat-top, 0px);
   height: var(--chat-height, 100dvh);
 }
 
@@ -156,13 +155,6 @@
 }
 
 .event-track {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black var(--edge),
-    black calc(100% - var(--edge)),
-    transparent
-  );
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 100%;
@@ -339,7 +331,7 @@
 
   .proposal-sidebar {
     position: absolute;
-    inset-inline: 0;
+    inset: 0;
     z-index: 20;
   }
 

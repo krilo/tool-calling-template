@@ -44,10 +44,10 @@ function useChatViewport() {
     if (!viewport || !root) return;
 
     // iOS can pan the viewport as well as shrink it when the keyboard opens.
-    // Keep pinch zoom native and leave the shader at full layout height.
+    // Pan the full shell (including the shader), but shrink only its panels.
     const sync = () => {
       if (viewport.scale !== 1) return;
-      root.style.setProperty("--chat-top", `${viewport.offsetTop}px`);
+      root.style.top = `${viewport.offsetTop}px`;
       root.style.setProperty("--chat-height", `${viewport.height}px`);
     };
     sync();
@@ -182,7 +182,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       open={proposalOpen}
       onOpenChange={setProposalOpen}
       data-mock-mode={mockMode || undefined}
-      className="group/shell fixed inset-0 flex overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
+      className="group/shell fixed inset-x-0 top-0 flex h-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
     >
       <Shell.Viewport className="chat-viewport relative isolate h-full min-w-0 flex-1">
         <BackgroundShader phase={backgroundPhase} />
@@ -373,7 +373,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           onKeyDown={(event) => {
             if (event.key === "Escape" && proposalOpen) closeProposal();
           }}
-          className="sidebar-toggle absolute right-3 top-[calc(var(--chat-top,0px)+1rem)] z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+          className="sidebar-toggle absolute right-3 top-4 z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
         >
           {proposalOpen ? (
             <X size={18} aria-hidden />
