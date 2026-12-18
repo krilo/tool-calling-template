@@ -233,7 +233,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       aria-label={message.role}
                       className={
                         message.role === "user"
-                          ? "max-w-[75%] self-end rounded-3xl bg-stone-200 px-4 py-2"
+                          ? "max-w-[75%] self-end rounded-3xl bg-white px-4 py-2"
                           : "chat-stack w-full empty:hidden"
                       }
                     >
@@ -255,44 +255,50 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                               </Message.Text>
                             );
                           case "tool-scoutEvents":
-                          case "tool-writeProposal":
-                            if (part === proposal) {
-                              return (
-                                <Shell.Trigger
-                                  key={part.toolCallId}
-                                  className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 transition-colors hover:bg-stone-200 focus-visible:bg-stone-200"
-                                >
-                                  <FileText
-                                    size={18}
-                                    aria-hidden
-                                    className="shrink-0 text-app-deep-blue"
-                                  />
-                                  {proposalOpen
-                                    ? "Hide proposal"
-                                    : "Open proposal"}
-                                  <ArrowUpRight
-                                    size={18}
-                                    aria-hidden
-                                    className="ml-auto shrink-0"
-                                  />
-                                </Shell.Trigger>
-                              );
-                            }
                             return (
                               <Fragment key={part.toolCallId}>
                                 <ToolActivity
                                   part={part}
                                   active={busy && message === messages.at(-1)}
                                 />
-                                {part.type === "tool-scoutEvents" &&
-                                  part.output && (
-                                    <EventResults
-                                      searches={part.output.searches}
-                                      selected={selected}
-                                      onToggle={toggleEvent}
-                                    />
-                                  )}
+                                {part.output && (
+                                  <EventResults
+                                    searches={part.output.searches}
+                                    selected={selected}
+                                    onToggle={toggleEvent}
+                                  />
+                                )}
                               </Fragment>
+                            );
+                          case "tool-writeProposal":
+                            if (part !== proposal) {
+                              return (
+                                <ToolActivity
+                                  key={part.toolCallId}
+                                  part={part}
+                                  active={busy && message === messages.at(-1)}
+                                />
+                              );
+                            }
+                            return (
+                              <Shell.Trigger
+                                key={part.toolCallId}
+                                className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left text-sm font-medium text-stone-900 shadow-sm ring-1 ring-black/5 transition-colors hover:bg-stone-200 focus-visible:bg-stone-200"
+                              >
+                                <FileText
+                                  size={18}
+                                  aria-hidden
+                                  className="shrink-0 text-app-deep-blue"
+                                />
+                                {proposalOpen
+                                  ? "Hide proposal"
+                                  : "Open proposal"}
+                                <ArrowUpRight
+                                  size={18}
+                                  aria-hidden
+                                  className="ml-auto shrink-0"
+                                />
+                              </Shell.Trigger>
                             );
                           default:
                             return null;
@@ -312,7 +318,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             <ScrollToLatest />
             <div className="proposal-actions relative z-10">
               <div className="composer-popover min-h-0" inert={!selected.length && !queuedDraft}>
-                <div className="mb-3 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
+                <div className="mb-3 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm">
                   {queuedDraft ? (
                     <>
                       <span role="status" className="mr-auto">

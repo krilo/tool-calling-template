@@ -101,7 +101,7 @@ export function EventCard({
           "mx-5 mb-5 flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-white has-[:focus-visible]:outline has-[:focus-visible]:outline-offset-2",
           selected
             ? "bg-[#00C454] text-white"
-            : "bg-white text-stone-400 hover:has-[:enabled]:text-black",
+            : "bg-white text-black hover:has-[:enabled]:text-neutral-600 has-[:disabled]:text-stone-400",
         )}
       >
         <input

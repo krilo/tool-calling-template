@@ -135,13 +135,13 @@
   }
 }
 
-/* Fade scrolling messages into the shader before they reach the composer. */
+/* Keep the top fade and clip messages at the top edge of the composer. */
 .chat-scroll {
   mask-image: linear-gradient(
     to bottom,
     transparent,
     black var(--thread-inset-top),
-    black calc(100% - var(--thread-inset-bottom, 0px)),
+    black calc(100% - var(--thread-composer-height, 0px)),
     transparent calc(100% - var(--thread-composer-height, 0px))
   );
 }
