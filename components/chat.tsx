@@ -13,7 +13,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Shell } from "@intentface/ui/shell";
@@ -34,6 +34,33 @@ const BackgroundShader = dynamic(() =>
 
 const chatColumn =
   "mx-auto w-[calc(100%-2*var(--chat-gutter))] max-w-screen-md";
+
+function useChatViewport() {
+  const shell = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const root = shell.current;
+    if (!viewport || !root) return;
+
+    // iOS can pan the viewport as well as shrink it when the keyboard opens.
+    // Keep pinch zoom native and leave the shader at full layout height.
+    const sync = () => {
+      if (viewport.scale !== 1) return;
+      root.style.setProperty("--chat-top", `${viewport.offsetTop}px`);
+      root.style.setProperty("--chat-height", `${viewport.height}px`);
+    };
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+    };
+  }, []);
+
+  return shell;
+}
 
 function ScrollToLatest() {
   const { isAtBottom, scrollToBottom } = useThread();
@@ -74,6 +101,7 @@ function groupTurns(messages: CopilotMessage[]) {
 }
 
 export function Chat({ mockMode }: { mockMode: MockMode }) {
+  const shell = useChatViewport();
   // useChat keeps the conversation and streams the answers in.
   // CopilotMessage makes every part of a message fully typed.
   const {
@@ -150,17 +178,18 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
 
   return (
     <Shell.Root
+      ref={shell}
       open={proposalOpen}
       onOpenChange={setProposalOpen}
       data-mock-mode={mockMode || undefined}
-      className="group/shell relative flex h-dvh w-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
+      className="group/shell fixed inset-0 flex overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
     >
-      <Shell.Viewport className="chat-viewport h-full min-w-0 flex-1">
+      <Shell.Viewport className="chat-viewport relative isolate h-full min-w-0 flex-1">
+        <BackgroundShader phase={backgroundPhase} />
         <Thread.Root
           autoScroll="follow"
-          className="group/thread relative isolate h-full w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
+          className="group/thread chat-panel relative isolate w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
-          <BackgroundShader phase={backgroundPhase} />
           <h1
             aria-hidden={messages.length > 0}
             className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 aria-hidden:opacity-0 sm:text-3xl"
@@ -344,7 +373,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           onKeyDown={(event) => {
             if (event.key === "Escape" && proposalOpen) closeProposal();
           }}
-          className="sidebar-toggle absolute right-3 top-4 z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+          className="sidebar-toggle absolute right-3 top-[calc(var(--chat-top,0px)+1rem)] z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
         >
           {proposalOpen ? (
             <X size={18} aria-hidden />
@@ -363,7 +392,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           onKeyDown={(event) => {
             if (event.key === "Escape") closeProposal();
           }}
-          className="proposal-sidebar relative flex h-full w-full shrink-0 flex-col bg-inherit text-stone-900"
+          className="chat-panel proposal-sidebar relative flex w-full shrink-0 flex-col bg-inherit text-stone-900"
         >
           <Shell.Grip
             aria-label="Resize proposal"

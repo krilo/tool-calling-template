@@ -75,6 +75,11 @@
   isolation: isolate;
 }
 
+.chat-panel {
+  top: var(--chat-top, 0px);
+  height: var(--chat-height, 100dvh);
+}
+
 .chat-stack {
   @apply flex flex-col gap-6;
 }
@@ -324,13 +329,17 @@
 }
 
 @media (width < 48rem) {
+  .sidebar-toggle[aria-expanded="false"] {
+    display: none;
+  }
+
   .chat-viewport[data-state="expanded"] {
     visibility: hidden;
   }
 
   .proposal-sidebar {
     position: absolute;
-    inset: 0;
+    inset-inline: 0;
     z-index: 20;
   }
 
