@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
@@ -74,10 +76,24 @@ function groupTurns(messages: CopilotMessage[]) {
 export function Chat({ mockMode }: { mockMode: MockMode }) {
   // useChat keeps the conversation and streams the answers in.
   // CopilotMessage makes every part of a message fully typed.
-  const { messages, sendMessage, status, stop, error } =
-    useChat<CopilotMessage>({
-      transport: new DefaultChatTransport({ api: "/api/chat" }),
-    });
+  const {
+    messages,
+    sendMessage,
+    status,
+    stop,
+    error,
+    experimental_queuedMessages: queue,
+    experimental_removeQueuedMessage: removeQueued,
+  } = useChat<CopilotMessage>({
+    transport: new DefaultChatTransport({ api: "/api/chat" }),
+    // Cards are selectable while the search summary is still streaming.
+    experimental_queue: true,
+    onFinish({ isAbort, isError, finishReason }) {
+      if (isAbort || isError || finishReason === "interrupted") {
+        for (const message of queue) removeQueued(message.id);
+      }
+    },
+  });
 
   const busy = status === "submitted" || status === "streaming";
   const backgroundPhase = busy
@@ -96,6 +112,10 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
   }
 
   const [selected, setSelected] = useState<ScoutPick[]>([]);
+  const queuedDraft = queue[0];
+  const writing = busy && messages.at(-1)?.parts.some(
+    (part) => part.type === "tool-writeProposal",
+  );
 
   function toggleEvent(event: ScoutPick) {
     setSelected((current) => {
@@ -109,7 +129,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
   }
 
   function submitSelection() {
-    if (busy || !selected.length) return;
+    if (writing || queuedDraft || !selected.length) return;
     const text = [
       "Please draft a proposal for these events.",
       ...selected.map(
@@ -172,7 +192,13 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       {message.parts.map((part, index) => {
                         switch (part.type) {
                           case "text":
-                            return (
+                            return message.role === "assistant" ? (
+                              <div key={index} className="chat-markdown">
+                                <Markdown remarkPlugins={[remarkGfm]} skipHtml>
+                                  {part.text}
+                                </Markdown>
+                              </div>
+                            ) : (
                               <Message.Text
                                 key={index}
                                 className="whitespace-pre-wrap [overflow-wrap:anywhere]"
@@ -237,24 +263,41 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           >
             <ScrollToLatest />
             <div className="proposal-actions relative z-10">
-              <div className="composer-popover min-h-0" inert={!selected.length}>
+              <div className="composer-popover min-h-0" inert={!selected.length && !queuedDraft}>
                 <div className="mb-3 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm ring-1 ring-black/5">
-                  <SelectionCount count={selected.length} />
-                  <button
-                    type="button"
-                    onClick={() => setSelected([])}
-                    className="py-2 text-stone-600 hover:underline"
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy && selected.length > 0}
-                    onClick={submitSelection}
-                    className="app-action rounded-full px-4 py-2 font-medium disabled:bg-stone-200 disabled:text-app-gray"
-                  >
-                    Draft proposal
-                  </button>
+                  {queuedDraft ? (
+                    <>
+                      <span role="status" className="mr-auto">
+                        Draft queued until this reply finishes
+                      </span>
+                      <button
+                        type="button"
+                        className="px-4 py-2 hover:underline"
+                        onClick={() => removeQueued(queuedDraft.id)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <SelectionCount count={selected.length} />
+                      <button
+                        type="button"
+                        onClick={() => setSelected([])}
+                        className="py-2 text-stone-600 hover:underline"
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        disabled={writing}
+                        onClick={submitSelection}
+                        className="rounded-full bg-stone-900 px-4 py-2 font-medium text-white hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-600"
+                      >
+                        Draft proposal
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
