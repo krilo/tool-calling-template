@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ScoutPick } from "@/lib/events";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight, Check, Plus } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Card } from "./ui/card";
 
 function eventDates({ start, end, allDay, timezone }: ScoutPick) {
@@ -96,7 +96,14 @@ export function EventCard({
           <ArrowUpRight aria-hidden size={16} />
         </a>
       </div>
-      <label className="mx-5 mb-5 flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white text-sm font-medium text-stone-400 has-[:checked]:text-black hover:has-[:enabled]:text-black has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-white has-[:focus-visible]:outline has-[:focus-visible]:outline-offset-2">
+      <label
+        className={cn(
+          "mx-5 mb-5 flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-white has-[:focus-visible]:outline has-[:focus-visible]:outline-offset-2",
+          selected
+            ? "bg-[#00C454] text-white"
+            : "bg-white text-stone-400 hover:has-[:enabled]:text-black",
+        )}
+      >
         <input
           type="checkbox"
           aria-label={`Select ${event.title}`}
@@ -105,7 +112,6 @@ export function EventCard({
           onChange={() => onToggle(event)}
           className="sr-only"
         />
-        {selected ? <Check aria-hidden size={16} className="text-[#00C454]" /> : <Plus aria-hidden size={16} className="-translate-y-px" />}
         {selected ? "Selected" : "Select"}
       </label>
     </Card>
