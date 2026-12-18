@@ -91,7 +91,7 @@
   --edge: theme(spacing.4);
   --inset: max(var(--edge), (100cqw - 20rem) / 2);
   position: relative;
-  margin-inline: max(-1 * theme(spacing.32), 50% - 50cqw);
+  margin-inline: max(-1 * theme(spacing.48), 50% - 50cqw);
 }
 
 .event-track {
