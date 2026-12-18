@@ -171,12 +171,12 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             <Thread.Content
               role="log"
               aria-label="Conversation"
-              className={`${chatColumn} flex min-h-full flex-col gap-6 pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
+              className={`${chatColumn} chat-stack min-h-full pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
             >
               {groupTurns(messages).map((turn) => (
                 <Message.Turn
                   key={turn[0].id}
-                  className="flex flex-col gap-6 last:min-h-[var(--thread-turn-min-height)]"
+                  className="chat-stack last:min-h-[var(--thread-turn-min-height)]"
                 >
                   {turn.map((message) => (
                     <Message.Root
@@ -186,14 +186,14 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       className={
                         message.role === "user"
                           ? "max-w-[75%] self-end rounded-3xl bg-stone-200 px-4 py-2"
-                          : "flex w-full flex-col gap-3"
+                          : "chat-stack w-full empty:hidden"
                       }
                     >
                       {message.parts.map((part, index) => {
                         switch (part.type) {
                           case "text":
                             return message.role === "assistant" ? (
-                              <div key={index} className="chat-markdown">
+                              <div key={index} className="chat-stack chat-markdown empty:hidden">
                                 <Markdown remarkPlugins={[remarkGfm]} skipHtml>
                                   {part.text}
                                 </Markdown>
@@ -317,8 +317,8 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                     isGenerating={busy}
                     onStop={stop}
                     aria-label={busy ? "Stop response" : "Send message"}
-                    className={`grid size-10 place-items-center rounded-full disabled:bg-stone-200 disabled:text-app-gray ${
-                      busy ? "bg-app-orange text-stone-950" : "app-action"
+                    className={`grid size-10 place-items-center rounded-full text-stone-950 ${
+                      busy ? "bg-app-orange" : "composer-send bg-transparent"
                     }`}
                   >
                     {busy ? (
