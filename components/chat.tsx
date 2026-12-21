@@ -65,17 +65,23 @@ function useChatViewport() {
     const root = shell.current;
     if (!viewport || !root) return;
 
-    // iOS can pan the viewport as well as shrink it when the keyboard opens.
-    // Pan the full shell (including the shader), but shrink only its panels.
+    // Keep the full-height shader under the keyboard's translucent toolbar.
+    // Only the panels should end at the visible viewport's bottom edge.
     const sync = () => {
       if (viewport.scale !== 1) return;
-      root.style.top = `${viewport.offsetTop}px`;
       root.style.setProperty("--chat-height", `${viewport.height}px`);
+      if (viewport.pageTop > 0 && root.querySelector("[data-composer-editor]:focus")) {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+      // WebKit can pan independently of the document, even at scrollY = 0.
+      root.style.top = `${viewport.offsetTop}px`;
     };
     sync();
+    window.addEventListener("scroll", sync);
     viewport.addEventListener("resize", sync);
     viewport.addEventListener("scroll", sync);
     return () => {
+      window.removeEventListener("scroll", sync);
       viewport.removeEventListener("resize", sync);
       viewport.removeEventListener("scroll", sync);
     };
@@ -319,7 +325,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           </Thread.Viewport>
 
           <Thread.Composer
-            className={`${chatColumn} absolute inset-x-0 bottom-0 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]`}
+            className={`${chatColumn} absolute inset-x-0 bottom-0 pb-[max(var(--chat-gutter),env(safe-area-inset-bottom))]`}
           >
             <ScrollToLatest />
             {/* Only the spacer resizes so the bottom-aligned toolbar keeps its height. */}
@@ -366,7 +372,16 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
               </div>
             </div>
             <Composer.Root onSubmit={handleSubmit} isSubmitting={busy}>
-              <Composer.Container className="relative z-20 flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5 focus-within:ring-app-deep-blue">
+              <Composer.Container
+                onPointerUpCapture={(event) => {
+                  // Focus before the native tap can scroll the page to the old caret position.
+                  if (event.pointerType !== "touch" || !event.isPrimary) return;
+                  if ((event.target as Element).closest("button")) return;
+                  const editor = event.currentTarget.querySelector<HTMLElement>("[data-composer-editor]");
+                  editor?.focus({ preventScroll: true });
+                }}
+                className="relative z-20 flex cursor-text items-end gap-3 rounded-[28px] bg-white py-2 pl-5 pr-2 text-stone-900 shadow-md ring-1 ring-inset ring-black/5 focus-within:ring-app-deep-blue"
+              >
                 <Composer.Textarea
                   aria-label="Message"
                   className="max-h-40 min-w-0 flex-1 overflow-y-auto py-2 leading-6 [&_[data-composer-editor]]:w-full [&_[data-composer-editor]]:outline-none"
