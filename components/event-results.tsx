@@ -41,7 +41,7 @@ export function EventResults({
           [@container(min-width:55rem)]:auto-cols-[calc((100%-2rem)/3)]"
       >
         {Array.from(events.values(), (event) => (
-          <li key={event.slug} className="aspect-[3/5] min-h-0 w-full min-w-0 snap-start" data-page-label={`Show ${event.title}`}>
+          <li key={event.slug} className="w-full min-w-0 snap-start" data-page-label={`Show ${event.title}`}>
             <EventCard
               event={event}
               selected={selected.some((item) => item.slug === event.slug)}

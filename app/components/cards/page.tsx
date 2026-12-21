@@ -84,16 +84,14 @@ export default function CardsPage() {
                     <figcaption className="mb-3 text-sm text-stone-600">
                       {title === "Selection" ? state : artworkLabels[artwork]}
                     </figcaption>
-                    <div className="aspect-[3/5] w-full">
-                      <EventCard
-                        key={`${event.slug}-${artwork}`}
-                        event={{ ...event, why: event.summary ?? event.topics.join(" · ") }}
-                        initialImageType={artwork}
-                        selected={checked}
-                        atLimit={atLimit}
-                        onToggle={() => setChanges((prev) => ({ ...prev, [sample]: !checked }))}
-                      />
-                    </div>
+                    <EventCard
+                      key={`${event.slug}-${artwork}`}
+                      event={{ ...event, why: event.summary ?? event.topics.join(" · ") }}
+                      initialImageType={artwork}
+                      selected={checked}
+                      atLimit={atLimit}
+                      onToggle={() => setChanges((prev) => ({ ...prev, [sample]: !checked }))}
+                    />
                   </figure>
                 );
               })}

@@ -42,7 +42,7 @@ export function EventCard({
   return (
     <Card
       data-image-type={imageType}
-      className="relative isolate flex h-full flex-col overflow-hidden rounded-[8px] border-0 bg-slate-700 text-white shadow-sm [overflow-wrap:anywhere]"
+      className="relative isolate flex aspect-[2/3] min-h-[26rem] w-full flex-col overflow-hidden rounded-[8px] border-0 bg-slate-700 text-white shadow-sm [overflow-wrap:anywhere]"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         {imageType !== "none" && (
@@ -51,7 +51,7 @@ export function EventCard({
         )}
         <div className={`${styles.frost} absolute inset-0 after:absolute after:inset-0 after:bg-[url('/event-grain.svg')] after:opacity-[0.04]`} />
       </div>
-      <div className="h-[clamp(24%,100%_-_20.25rem,46%)] shrink-0">
+      <div className="min-h-24 flex-1">
         {imageType !== "none" && (
           <a
             href={href}
@@ -77,8 +77,8 @@ export function EventCard({
           </a>
         )}
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 py-4 [scrollbar-width:thin]">
-        <h3 className="mt-auto line-clamp-2 shrink-0 text-xl font-medium leading-tight tracking-tight">
+      <div className="relative flex min-h-0 flex-col gap-2 overflow-y-auto px-5 pb-4 [scrollbar-width:thin]">
+        <h3 className="line-clamp-2 shrink-0 text-xl font-medium leading-tight tracking-tight">
           {event.title}
         </h3>
         <p className="text-sm text-white/85">
