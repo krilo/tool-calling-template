@@ -24,11 +24,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={lars.variable}>
-      <head>
-        {/* eslint-disable-next-line @next/next/no-css-tags -- Keep experimental carousel selectors out of Turbopack. */}
-        <link rel="stylesheet" href="/event-pagination.css" />
-      </head>
-      <body className="antialiased root">{children}</body>
+      <body className="antialiased isolate">{children}</body>
     </html>
   );
 }

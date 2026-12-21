@@ -20,6 +20,7 @@ import { Shell } from "@intentface/ui/shell";
 import { Composer, type ComposerSubmitData } from "@intentface/ui/composer";
 import { Message } from "@intentface/ui/message";
 import { Thread, useThread } from "@intentface/ui/thread";
+import styles from "./chat.module.css";
 import { ProposalEditor } from "./proposal-editor";
 import { useProposal } from "./use-proposal";
 import { EventResults } from "./event-results";
@@ -32,6 +33,8 @@ const BackgroundShader = dynamic(() =>
   import("./background-shader").then((module) => module.BackgroundShader),
 );
 
+const popover = `${styles.popover} [&[inert]]:invisible [&[inert]]:opacity-0 [&[inert]]:[translate:0_10px]`;
+
 const introTitle = "Search and find Tech & AI Events";
 const introLetters = Array.from(introTitle.matchAll(/\S+/g), (match) => (
   <Fragment key={match.index}>
@@ -40,7 +43,8 @@ const introLetters = Array.from(introTitle.matchAll(/\S+/g), (match) => (
       {Array.from(match[0], (letter, i) => (
         <span
           key={i}
-          className="chat-title-letter inline-block"
+          className={`${styles.letter} inline-block motion-safe:transition-[opacity,transform] motion-safe:duration-150 motion-safe:ease-out
+            motion-safe:group-aria-[hidden=true]/title:opacity-0 motion-safe:group-aria-[hidden=true]/title:[transform:translateY(-10px)]`}
           style={{ transitionDelay: `calc(var(--intro-delay) + ${(match.index + i) * 8}ms)` }}
         >
           {letter}
@@ -89,7 +93,7 @@ function ScrollToLatest() {
       inert={isAtBottom}
       aria-label="Scroll to latest"
       onClick={() => scrollToBottom()}
-      className="composer-popover absolute bottom-full left-1/2 mb-3 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-white text-stone-600 shadow-md ring-1 ring-black/10 hover:text-app-deep-blue"
+      className={`${popover} absolute bottom-full left-1/2 mb-3 grid size-8 -translate-x-1/2 place-items-center rounded-full bg-white text-stone-600 shadow-md ring-1 ring-black/10 hover:text-app-deep-blue`}
     >
       <ArrowDown size={16} aria-hidden />
     </button>
@@ -200,31 +204,33 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
       open={proposalOpen}
       onOpenChange={setProposalOpen}
       data-mock-mode={mockMode || undefined}
-      className="group/shell fixed inset-x-0 top-0 flex h-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
+      className="motion-safe:[--sidebar-duration:180ms] fixed inset-x-0 top-0 flex h-full overflow-hidden bg-stone-100 [--chat-gutter:1rem] sm:[--chat-gutter:1.5rem]"
     >
-      <Shell.Viewport className="chat-viewport relative isolate h-full min-w-0 flex-1">
+      <Shell.Viewport className="relative isolate h-full min-w-0 flex-1 compact:data-[state=expanded]:invisible
+        motion-safe:data-[state=expanded]:[transition:visibility_0s_var(--sidebar-duration)]">
         <BackgroundShader phase={backgroundPhase} />
         <Thread.Root
           autoScroll="follow"
-          className="group/thread chat-panel relative isolate w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
+          className="group/thread h-[var(--chat-height,100dvh)] relative isolate w-full overflow-hidden [--thread-inset-top:var(--chat-gutter)] [--thread-composer-gap:1.5rem]"
         >
           <h1
             aria-hidden={messages.length > 0}
-            className="chat-title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 sm:text-3xl"
+            className={`${styles.title} group/title pointer-events-none absolute inset-0 grid place-items-center px-[var(--chat-gutter)] text-balance text-center text-xl font-medium tracking-tight text-stone-900 sm:text-3xl
+              motion-reduce:aria-[hidden=true]:hidden motion-safe:[--intro-delay:1s] motion-safe:aria-[hidden=true]:[--intro-delay:0ms]`}
           >
             <span className="sr-only">{introTitle}</span>
             <span aria-hidden>{introLetters}</span>
           </h1>
-          <Thread.Viewport className="chat-scroll h-full w-full overflow-x-hidden overflow-y-auto [container-type:inline-size] [overflow-anchor:auto]">
+          <Thread.Viewport className={`${styles.scroll} h-full w-full overflow-x-hidden overflow-y-auto [container-type:inline-size] [overflow-anchor:auto]`}>
             <Thread.Content
               role="log"
               aria-label="Conversation"
-              className={`${chatColumn} chat-stack min-h-full pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
+              className={`${chatColumn} flex flex-col gap-6 min-h-full pb-[var(--thread-inset-bottom)] pt-[var(--thread-inset-top)]`}
             >
               {groupTurns(messages).map((turn) => (
                 <Message.Turn
                   key={turn[0].id}
-                  className="chat-stack last:min-h-[var(--thread-turn-min-height)]"
+                  className="flex flex-col gap-6 last:min-h-[var(--thread-turn-min-height)]"
                 >
                   {turn.map((message) => (
                     <Message.Root
@@ -234,14 +240,14 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       className={
                         message.role === "user"
                           ? "max-w-[75%] self-end rounded-3xl bg-white px-4 py-2"
-                          : "chat-stack w-full empty:hidden"
+                          : "flex flex-col gap-6 w-full empty:hidden"
                       }
                     >
                       {message.parts.map((part, index) => {
                         switch (part.type) {
                           case "text":
                             return message.role === "assistant" ? (
-                              <div key={index} className="chat-stack chat-markdown empty:hidden">
+                              <div key={index} className={`${styles.markdown} flex flex-col gap-6 [overflow-wrap:anywhere] empty:hidden`}>
                                 <Markdown remarkPlugins={[remarkGfm]} skipHtml>
                                   {part.text}
                                 </Markdown>
@@ -316,8 +322,12 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
             className={`${chatColumn} absolute inset-x-0 bottom-0 pb-[calc(var(--chat-gutter)+env(safe-area-inset-bottom))]`}
           >
             <ScrollToLatest />
-            <div className="proposal-actions relative z-10">
-              <div className="composer-popover min-h-0" inert={!selected.length && !queuedDraft}>
+            {/* Only the spacer resizes so the bottom-aligned toolbar keeps its height. */}
+            <div
+              className={`${styles.actions} relative z-10 grid grid-rows-[1fr] content-end items-end has-[>[inert]]:grid-rows-[0fr]
+                motion-safe:transition-[grid-template-rows] motion-safe:duration-[120ms] motion-safe:ease-[cubic-bezier(0.2,0.8,0.2,1)]`}
+            >
+              <div className={`${popover} min-h-0`} inert={!selected.length && !queuedDraft}>
                 <div className="mb-3 flex flex-wrap items-baseline gap-3 rounded-2xl bg-white p-2 pl-4 text-sm shadow-sm">
                   {queuedDraft ? (
                     <>
@@ -372,13 +382,16 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                     onStop={stop}
                     aria-label={busy ? "Stop response" : "Send message"}
                     className={`grid size-10 place-items-center rounded-full text-stone-950 ${
-                      busy ? "bg-app-orange" : "composer-send bg-transparent"
+                      busy ? "bg-app-orange" : "group/send bg-transparent"
                     }`}
                   >
                     {busy ? (
                       <Square size={14} fill="currentColor" />
                     ) : (
-                      <ArrowUp size={20} />
+                      <ArrowUp
+                        size={20}
+                        className="group-disabled/send:opacity-30 motion-safe:group-[:enabled:hover]/send:[translate:0_-2px] motion-safe:[transition:opacity_160ms_ease,translate_220ms_cubic-bezier(0.22,1,0.36,1)]"
+                      />
                     )}
                   </Composer.Submit>
                 </Composer.Actions>
@@ -398,7 +411,8 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           onKeyDown={(event) => {
             if (event.key === "Escape" && proposalOpen) closeProposal();
           }}
-          className="sidebar-toggle absolute right-3 top-4 z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900"
+          className="absolute right-3 top-4 z-30 grid size-9 place-items-center rounded-full text-stone-600 hover:bg-stone-200 hover:text-stone-900
+            compact:aria-[expanded=false]:hidden motion-safe:aria-[expanded=false]:animate-show-sidebar-toggle"
         >
           {proposalOpen ? (
             <X size={18} aria-hidden />
@@ -417,7 +431,10 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
           onKeyDown={(event) => {
             if (event.key === "Escape") closeProposal();
           }}
-          className="chat-panel proposal-sidebar relative flex w-full shrink-0 flex-col bg-inherit text-stone-900"
+          className={`${styles.sidebar} absolute inset-0 z-20 flex h-[var(--chat-height,100dvh)] w-full shrink-0 flex-col bg-inherit text-stone-900 data-[state=collapsed]:invisible
+            compact:data-[state=collapsed]:translate-x-full
+            sidebar:relative sidebar:inset-auto sidebar:z-auto sidebar:min-w-80 sidebar:max-w-[calc(100vw-24rem)] sidebar:w-[var(--proposal-width)] sidebar:border-l sidebar:border-black/[0.06]
+            sidebar:[--proposal-width:clamp(20rem,var(--shell-sidebar-width,45vw),100vw_-_24rem)] sidebar:data-[state=collapsed]:mr-[calc(-1*var(--proposal-width))]`}
         >
           <Shell.Grip
             aria-label="Resize proposal"

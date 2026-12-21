@@ -8,6 +8,7 @@ import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
+import styles from "./proposal-editor.module.css";
 import { mapOffset } from "@/lib/proposal/merge";
 
 // A single preformatted text block keeps Markdown literal, including blank
@@ -46,7 +47,7 @@ const writer = new PluginKey<number | null>("writer");
 function caret(pos: number, label: string) {
   return Decoration.widget(pos, () => {
     const span = document.createElement("span");
-    span.className = "proposal-caret";
+    span.className = styles.caret;
     span.dataset.label = label;
     span.setAttribute("aria-hidden", "true");
     return span;
@@ -79,6 +80,9 @@ const collaboration = Extension.create({
   },
 });
 
+const editorClasses =
+  "min-h-full whitespace-pre-wrap leading-[1.7] caret-sky-700 [outline:none] [overflow-wrap:anywhere] [&_pre]:whitespace-pre-wrap [&_pre]:text-[0.875rem]";
+
 export function createEditor(element: HTMLElement, source: boolean) {
   return new Editor({
     element,
@@ -86,7 +90,7 @@ export function createEditor(element: HTMLElement, source: boolean) {
     editorProps: {
       attributes: {
         role: "textbox", "aria-multiline": "true", "aria-label": "Proposal text",
-        class: source ? "proposal-source" : "proposal-visual",
+        class: source ? editorClasses : `${editorClasses} ${styles.visual}`,
         spellcheck: String(!source),
       },
       handlePaste(view, event) {

@@ -2,7 +2,10 @@ import { useState } from "react";
 import type { ScoutPick } from "@/lib/events";
 import { cn } from "@/lib/utils";
 import { ArrowUpRight } from "lucide-react";
+import styles from "./event-card.module.css";
 import { Card } from "./ui/card";
+
+const heroLayer = "absolute inset-x-0 top-0 h-1/2 w-full";
 
 function eventDates({ start, end, allDay, timezone }: ScoutPick) {
   // Date-only values should stay on their original calendar day.
@@ -44,9 +47,9 @@ export function EventCard({
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         {imageType !== "none" && (
           // eslint-disable-next-line @next/next/no-img-element -- Reuse the same cached image for the frost and hero.
-          <img className="event-art" src={artwork} alt="" loading="lazy" />
+          <img className="absolute -inset-[12%] size-[124%] max-w-none blur-[64px] saturate-150" src={artwork} alt="" loading="lazy" />
         )}
-        <div className="event-frost" />
+        <div className={`${styles.frost} absolute inset-0 after:absolute after:inset-0 after:bg-[url('/event-grain.svg')] after:opacity-[0.04]`} />
       </div>
       <div className="h-[clamp(24%,100%_-_20.25rem,46%)] shrink-0">
         {imageType !== "none" && (
@@ -65,12 +68,12 @@ export function EventCard({
               loading="lazy"
               className={
                 imageType === "og"
-                  ? cn("event-hero", textBanner ? "bg-black object-contain" : "object-cover")
+                  ? cn(heroLayer, styles.hero, textBanner ? "bg-black object-contain" : "object-cover")
                   : "size-16 rounded-[8px] object-contain shadow-lg"
               }
               onError={() => setImageType(imageType === "og" ? "logo" : "none")}
             />
-            {imageType === "og" && <span aria-hidden className="event-mist" />}
+            {imageType === "og" && <span aria-hidden className={`${heroLayer} ${styles.mist} backdrop-blur-[7px]`} />}
           </a>
         )}
       </div>

@@ -4,7 +4,7 @@ import tailwindcssAnimate from "tailwindcss-animate";
 const appFont = ["var(--font-lars)", "system-ui", "sans-serif"];
 
 export default {
-    content: [
+  content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
@@ -12,6 +12,18 @@ export default {
   theme: {
     fontFamily: { sans: appFont, serif: appFont, mono: appFont },
     extend: {
+      screens: {
+        compact: { raw: "(width < 48rem)" },
+        sidebar: "48rem",
+      },
+      keyframes: {
+        "show-sidebar-toggle": {
+          from: { opacity: "0", pointerEvents: "none" },
+        },
+      },
+      animation: {
+        "show-sidebar-toggle": "show-sidebar-toggle 100ms ease-out var(--sidebar-duration) backwards",
+      },
       // Use Lars Medium for emphasis without synthesizing heavier weights.
       fontWeight: {
         semibold: "500",
