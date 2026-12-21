@@ -1,0 +1,29 @@
+.frost {
+  background: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.14) 12%,
+    rgb(204 206 208 / 0.16) 18%,
+    rgb(126 131 135 / 0.23) 24%,
+    rgb(71 78 84 / 0.36) 30%,
+    rgb(43 51 58 / 0.5) 36%,
+    rgb(32 40 48 / 0.58) 42%,
+    rgb(27 35 42 / 0.62) 50%,
+    rgb(12 18 24 / 0.76)
+  );
+}
+
+.hero {
+  mask-image: linear-gradient(
+    black 32%,
+    rgb(0 0 0 / 0.94) 45%,
+    rgb(0 0 0 / 0.65) 62%,
+    rgb(0 0 0 / 0.15) 85%,
+    transparent
+  );
+}
+
+/* Soften detail progressively before the hero dissolves into the full-card blur. */
+.mist {
+  background: linear-gradient(transparent 46%, rgb(8 12 20 / 0.28) 78%);
+  mask-image: linear-gradient(transparent 35%, black 82%, transparent);
+}

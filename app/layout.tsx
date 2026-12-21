@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -12,6 +12,12 @@ const lars = localFont({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: "Event Copilot",
   description: "Find tech and AI events and turn them into a proposal",
@@ -24,11 +30,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={lars.variable}>
-      <head>
-        {/* eslint-disable-next-line @next/next/no-css-tags -- Keep experimental carousel selectors out of Turbopack. */}
-        <link rel="stylesheet" href="/event-pagination.css" />
-      </head>
-      <body className="antialiased root">{children}</body>
+      <body className="antialiased isolate">{children}</body>
     </html>
   );
 }
