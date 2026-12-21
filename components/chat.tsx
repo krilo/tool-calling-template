@@ -239,7 +239,7 @@ export function Chat({ mockMode }: { mockMode: MockMode }) {
                       aria-label={message.role}
                       className={
                         message.role === "user"
-                          ? "max-w-[75%] self-end rounded-3xl bg-white px-4 py-2"
+                          ? "max-w-[75%] self-end rounded-3xl bg-[color-mix(in_srgb,var(--app-blue)_73%,black)] px-4 py-2 text-white"
                           : "flex flex-col gap-6 w-full empty:hidden"
                       }
                     >
