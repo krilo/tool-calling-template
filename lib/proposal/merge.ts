@@ -42,7 +42,7 @@ export function mapOffset(source: string, target: string, offset: number) {
   return offset + shift;
 }
 
-export function mergeProposal(base: string, local: string, writer: string) {
+function mergeProposal(base: string, local: string, writer: string) {
   if (base === local || local === writer) return { text: writer, conflict: false };
   if (base === writer) return { text: local, conflict: false };
 
@@ -71,25 +71,55 @@ export function mergeProposal(base: string, local: string, writer: string) {
 
 export type ProposalState = {
   text: string;
-  // Snapshot at submit, before the Planner even starts the Writer.
+  // Snapshot at submit, before the Planner starts the Writer.
   base: string;
-  preview: string;
-  caret?: number;
-  conflict?: boolean;
+  completed?: string;
   alternative?: string;
+  revision?: { preview: string; caret: number; conflict: boolean };
 };
 
-export function beginProposal(text: string): ProposalState {
-  return { text, base: text, preview: text };
-}
+export type ProposalAction =
+  | { type: "begin" }
+  | { type: "edit"; previous: string; text: string }
+  | { type: "preview"; markdown: string; caret: number }
+  | { type: "complete"; markdown: string; id: string }
+  | { type: "cancel" }
+  | { type: "dismiss" };
 
-// Every frame includes the document after the last targeted edit, so missing
-// an intermediate render cannot drop an edit. A final frame clears the caret.
-export function updateProposal(state: ProposalState, preview: string, caret?: number): ProposalState {
-  const merged = mergeProposal(state.preview, state.text, preview);
-  const conflict = state.conflict || merged.conflict;
-  if (caret === undefined) {
-    return { ...beginProposal(merged.text), alternative: conflict ? preview : state.alternative };
+export const initialProposal: ProposalState = { text: "", base: "" };
+
+export function proposalReducer(state: ProposalState, action: ProposalAction): ProposalState {
+  const { text, base, revision, alternative } = state;
+  const previous = revision?.preview ?? base;
+  switch (action.type) {
+    case "begin":
+      return { ...state, base: text, revision: undefined };
+    case "edit": {
+      // Composition can finish after a remote update arrived.
+      const merged = mergeProposal(action.previous, action.text, text);
+      return { ...state, text: merged.text, alternative: merged.conflict ? text : alternative };
+    }
+    case "preview":
+    case "complete": {
+      const merged = mergeProposal(previous, text, action.markdown);
+      const conflict = revision?.conflict || merged.conflict;
+      if (action.type === "complete") {
+        return {
+          text: merged.text, base: merged.text, completed: action.id,
+          alternative: conflict ? action.markdown : alternative,
+        };
+      }
+      return {
+        ...state, text: merged.text,
+        revision: { preview: action.markdown, caret: action.caret, conflict },
+      };
+    }
+    case "cancel": {
+      // Roll back only streamed changes. The base is never a review candidate.
+      const restored = mergeProposal(previous, text, base);
+      return { ...state, text: restored.text, base: restored.text, revision: undefined };
+    }
+    case "dismiss":
+      return { ...state, alternative: undefined };
   }
-  return { ...state, text: merged.text, preview, caret, conflict };
 }
